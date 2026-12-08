@@ -2059,10 +2059,15 @@ def ff_last_row_for_record(values):
     return out
 
 
-def ff_layout_from_occupied(occupied, values=None):
+def ff_layout_from_occupied(occupied, values=None, all_values=None):
     """Zone math for a set of occupied FF rows — single source for the live
     card scan (ff_layout) and for saved-dump browsing (dumps_get embeds it
     so the client's row assignment names exact rows with no card present).
+
+    `all_values` ({row: word} for EVERY scanned FF-region row, blanks and
+    0xFFFFFFFF included) enables the IFF macro slot scan — slot placement
+    must tell a virgin 0x0 row from an all-ones row and from an inert
+    op-0x1F skip word (burned canary), which `occupied` alone cannot.
     Zone bounds follow the same CFG reserves as the burn-time policy.
 
     `values` ({row: word} for the occupied rows) enables the per-record
@@ -2096,7 +2101,7 @@ def ff_layout_from_occupied(occupied, values=None):
     global_zone_empty = zone_start > zone_end
     if global_zone_empty:
         zone_start = zone_end + 1
-    return {
+    L = {
         "ff_start": FF_START, "ff_end": FF_END,
         "ff_dec_end": dec_end,
         "occupied_count": len(occupied), "last_occupied": last_occ,
@@ -2108,7 +2113,12 @@ def ff_layout_from_occupied(occupied, values=None):
         "global_zone_empty": global_zone_empty,
         "occupied_rows": sorted(occupied),
         "last_row_for_record": ff_last_row_for_record(values),
+        "row_values": ({str(r): v for r, v in all_values.items()
+                        if isinstance(r, int) and FF_START <= r <= FF_END}
+                       if all_values else None),
     }
+    L["iff_macro_slots"] = iff_macro_slots(L)
+    return L
 
 
 def ff_layout_from_rows(rows):
@@ -2117,16 +2127,18 @@ def ff_layout_from_rows(rows):
     blank (0 / 0xFFFFFFFF) count as occupied."""
     occupied = []
     values = {}
+    allv = {}
     for k, v in (rows or {}).items():
         try:
             r = int(k)
         except ValueError:
             continue
-        if FF_START <= r <= FF_END and isinstance(v, int) \
-                and v not in (0, 0xFFFFFFFF):
-            occupied.append(r)
-            values[r] = v
-    return ff_layout_from_occupied(occupied, values)
+        if FF_START <= r <= FF_END and isinstance(v, int):
+            allv[r] = v
+            if v not in (0, 0xFFFFFFFF):
+                occupied.append(r)
+                values[r] = v
+    return ff_layout_from_occupied(occupied, values, allv)
 
 
 def ff_layout(bdf=None):
@@ -2152,6 +2164,7 @@ def ff_layout(bdf=None):
         return {"error": err}
     occupied = []
     values = {}
+    allv = {}
     if CFG["mock"]:
         try:
             with open(CFG["mock"]) as f:
@@ -2181,6 +2194,7 @@ def ff_layout(bdf=None):
                             # and hide the record it holds
                             return {"error": f"fuse row {r} is unreadable "
                                              f"({e}) — no safe layout"}
+                        allv[r] = v
                         if v not in (0, 0xFFFFFFFF):
                             occupied.append(r)
                             values[r] = v
@@ -2192,7 +2206,7 @@ def ff_layout(bdf=None):
                 bar.close()
         finally:
             card_lock.release()
-    L = ff_layout_from_occupied(occupied, values)
+    L = ff_layout_from_occupied(occupied, values, allv)
     L["bdf"] = bdf
     return L
 
@@ -4892,7 +4906,7 @@ def ff_policy(layout, row, mirror=False, value=None):
 # SAME campaign as the FF records, under the same window, with the RCHK
 # repair-array gate on the direct rows. The console queue now carries them
 # as kind="direct" / kind="iff" records; ff_policy stays the FF gate.
-IFF_MACRO_ROWS = (484, 485, 486, 487)   # SS0/SS1 WRITE_DW + value slots
+IFF_MACRO_ROWS = (484, 485, 486, 487)   # canonical SS0/SS1 slots on a virgin tail
 IFF_OPCODE_ROWS = (484, 486)            # WRITE_DW words (bit5 = stream start)
 # task 182 G1: the GPU2-verified macro words. ONE definition, in the
 # planner (ga100_ff.SS01_ROWS, 177 §1) — imported here so the guards and
@@ -4901,6 +4915,55 @@ try:
     from .ga100_ff import SS01_ROWS
 except ImportError:                     # standalone execution
     from ga100_ff import SS01_ROWS
+CANARY_WORD = 0xC000001F                # bit5 clear, chain/op 0x1F: FF-skip + IFF-skip
+
+
+def iff_inert_word(v):
+    """Word the IFF interpreter SKIPS without stopping the stream: op bits
+    [4:0] == 0x1F (INVALID). Covers the burned canary 0xC000001F (bit5
+    clear, chain 0x1F — FF-inert AND boundary-inert), any invalidation
+    marker (word|0x1F), and 0xFFFFFFFF (all-ones is op 0x1F too — inert
+    regardless of position). A virgin 0x00000000 (NULL) or a live FF
+    record inside the IFF window STOPS the interpreter and skips the
+    factory program (field-proven, iff_apply README) — only skip words
+    may sit ABOVE the macro slots."""
+    return isinstance(v, int) and (v & 0x1F) == 0x1F
+
+
+def iff_macro_slots(layout):
+    """The four OTP rows for the SS0/SS1 WRITE_DW macro pair, computed from
+    the card's LIVE layout: the topmost run of four consecutive virgin
+    (0x00000000) rows such that every row above the run, up to FF_END, is
+    an inert op-0x1F skip word (iff_inert_word). The first header row
+    becomes IFF_RECORD.start, so the rows above it are inside the IFF
+    window: canaries burned there are skipped by dispatch and the stream
+    glides into the factory program at 488.
+
+    On a virgin tail this is the canonical (484, 485, 486, 487); on a card
+    whose canaries occupy 486/487 it shifts down to (482, 483, 484, 485).
+    Pairing: SS0 header/value at slots[0]/slots[1], SS1 at slots[2]/
+    slots[3]. Returns None when no legal placement exists (a live FF
+    record or NULL blank sits above every four-blank run — e.g. the
+    macros are already burned). Falls back to the canonical rows when the
+    layout carries no row values (old callers / value-less layouts)."""
+    vals = layout.get("row_values")
+    if not vals:
+        return list(IFF_MACRO_ROWS)
+    occ = set(layout.get("occupied_rows") or [])
+    for s in range(FF_END - 3, FF_START - 1, -1):
+        slots = (s, s + 1, s + 2, s + 3)
+        if any(r in occ for r in slots):
+            continue
+        # slot rows must be VIRGIN blank: 0xFFFFFFFF counts as blank for
+        # FF occupancy but cannot take a burn (OR-only), and a row the
+        # scan never read is unknown — both disqualify the run
+        if any(vals.get(str(r), 1) != 0 for r in slots):
+            continue
+        if not all(iff_inert_word(vals.get(str(r)))
+                   for r in range(s + 4, FF_END + 1)):
+            continue
+        return list(slots)
+    return None
 
 
 def direct_policy(row, value, old, queued_rows):
@@ -4928,34 +4991,52 @@ def direct_policy(row, value, old, queued_rows):
 
 
 def iff_policy(layout, row, value, ff_rows):
-    """SS0/SS1 IFF macro word: one of rows 484-487, EXACTLY the
-    GPU2-verified word for that row (task 182 G1 — the slot accepts
-    strictly fewer words than the old bit5-shape rule: today's hole,
-    ANY bit5-set value at 484/486 and ANY value at 485/487, is closed),
-    row blank, and every FF record must sit BELOW it (the first bit5 row
-    becomes IFF_RECORD.start; FF records at or above it would stop being
-    replayed)."""
+    """SS0/SS1 IFF macro word: one of the four LIVE macro slots
+    (iff_macro_slots — canonically 484-487, shifted DOWN on cards whose
+    tail rows hold burned canaries: those are op-0x1F skip words, so the
+    extended IFF window glides over them into the factory program),
+    EXACTLY the GPU2-verified word for that slot position (task 182 G1 —
+    the slot accepts strictly fewer words than the old bit5-shape rule;
+    the verified tuple is SS0 header/value then SS1 header/value, so slot
+    j carries SS01_ROWS[484 + j]), and every FF record must sit BELOW the
+    stream start (the first bit5 row becomes IFF_RECORD.start; FF records
+    at or above it would stop being replayed)."""
     never = never_write_reason(row, value, "iff")
     issues = [never] if never else []
-    if row not in IFF_MACRO_ROWS:
+    slots = iff_macro_slots(layout)
+    if slots is None:
+        issues.append("no legal macro slots: the four rows must be virgin "
+                      "blank and every row above them up to 487 must be an "
+                      "inert op-0x1F skip word (canary/invalidation/"
+                      "0xFFFFFFFF) — a live FF record or NULL blank at "
+                      "484-487 leaves no placement that keeps the factory "
+                      "IFF stream reachable")
+        return issues
+    if row not in slots:
         issues.append(f"iff row {row} outside the macro slots "
-                      f"{IFF_MACRO_ROWS[0]}-{IFF_MACRO_ROWS[-1]}")
-    if row in IFF_MACRO_ROWS and SS01_ROWS.get(row) != value:
-        issues.append(f"iff row {row}: value 0x{value:08X} is not the "
-                      f"GPU2-verified macro word 0x{SS01_ROWS[row]:08X} — "
-                      "only the SS0/SS1 tuple may burn in the macro slots")
-    if row in IFF_OPCODE_ROWS and not (value >> 5) & 1:
+                      f"{slots[0]}-{slots[-1]} (topmost four blank rows; "
+                      f"inert canary rows above are skipped by dispatch)")
+    if row in slots:
+        expected = SS01_ROWS[IFF_MACRO_ROWS[slots.index(row)]]
+        if value != expected:
+            issues.append(f"iff row {row}: value 0x{value:08X} is not the "
+                          f"GPU2-verified macro word 0x{expected:08X} — "
+                          "only the SS0/SS1 tuple may burn in the macro slots")
+    if row in (slots[0], slots[2]) and not (value >> 5) & 1:
         issues.append(f"iff row {row}: value 0x{value:08X} has bit 5 clear — "
-                      "the WRITE_DW opcode words (484/486) carry the IFF "
-                      "stream-start bit; value words (485/487) do not")
+                      "the WRITE_DW opcode words (slots "
+                      f"{slots[0]}/{slots[2]}) carry the IFF "
+                      "stream-start bit; value words do not")
     if row in (layout.get("occupied_rows") or []):
         issues.append(f"iff row {row} is occupied — macro slots must be blank")
-    below = [r for r in ff_rows if r >= row]
+    rv = layout.get("row_values") or {}
+    below = [r for r in ff_rows if r >= slots[0]
+             and not iff_inert_word(rv.get(str(r), 0))]
     if below:
         issues.append(f"FF record rows {sorted(set(below))} are at or above "
-                      f"iff row {row} — burning bit5 at {row} moves "
-                      "IFF_RECORD.start there and those FF records would "
-                      "never replay")
+                      f"the IFF stream start (row {slots[0]}) — burning "
+                      f"bit5 at {slots[0]} moves IFF_RECORD.start there "
+                      "and those FF records would never replay")
     return issues
 
 
@@ -6090,7 +6171,7 @@ def burn_api(body):
     # malformed input falls through to the normal parse errors below.
     if str(body.get("kind", "ff")) == "iff":
         try:
-            if int(body["row"]) in IFF_MACRO_ROWS:
+            if FF_START <= int(body["row"]) <= FF_END:
                 return {"error": "SS0/SS1 macro rows burn only as the "
                         "complete 4-record tuple via the burn queue — a "
                         "lone header starts the IFF stream on a broken "
@@ -6449,7 +6530,7 @@ def validate_burn_queue(bdf, records):
     # factory recipe nor the retargeted one, so p2p_feature() blocks the
     # card forever with a fuse already spent — safety, not policy.
     retargets = {}
-    if any(r["kind"] == "iff" and r["row"] not in IFF_MACRO_ROWS
+    if any(r["kind"] == "iff" and not FF_START <= r["row"] <= FF_END
            for r in records):
         retargets = _p2p_retarget_map(bdf)
     retarget_seen = {}
@@ -6459,14 +6540,14 @@ def validate_burn_queue(bdf, records):
         elif rec["kind"] == "direct":
             issues = direct_policy(rec["row"], rec["value"], rec["old"],
                                    direct_rows)
-        elif (rec["kind"] == "iff" and rec["row"] not in IFF_MACRO_ROWS
+        elif (rec["kind"] == "iff" and not FF_START <= rec["row"] <= FF_END
               and not retargets and _RETARGET_SKIP[0]):
             return {"error": f"iff placement policy: row {rec['row']} is a "
                     "p2p retarget but the retarget could not be re-derived "
                     "from the card right now — " + _RETARGET_SKIP[0] +
                     " — nothing was changed; fix that, then run "
                     "Check the plan again"}
-        elif (rec["kind"] == "iff" and rec["row"] not in IFF_MACRO_ROWS
+        elif (rec["kind"] == "iff" and not FF_START <= rec["row"] <= FF_END
               and (p := retargets.get(rec["row"])) is not None
               and rec["value"] == p.after
               and (not rec["old"] or rec["old"] == p.before)):
@@ -6491,16 +6572,21 @@ def validate_burn_queue(bdf, records):
             return {"error": f"{rec['kind']} placement policy: "
                     + "; ".join(issues)}
     # task 182 G2: iff macro entries burn ONLY as the complete four-word
-    # tuple (484-487, exact words) — a lone header or a value pair without
-    # its headers would start the IFF stream on a broken WRITE_DW, one-way
-    # like the half-burned p2p pair (mirrors the complete-pair rule below;
-    # 177 §G2). The per-record loop above already refused wrong macro
-    # words (G1); this rule closes the completeness hole it cannot see.
+    # tuple (the live slots — canonically 484-487, shifted down on canary
+    # cards — carrying the exact GPU2-verified words in order) — a lone
+    # header or a value pair without its headers would start the IFF
+    # stream on a broken WRITE_DW, one-way like the half-burned p2p pair
+    # (mirrors the complete-pair rule below; 177 §G2). The per-record loop
+    # above already refused wrong macro words (G1); this rule closes the
+    # completeness hole it cannot see.
+    _mslots = iff_macro_slots(layout) or list(IFF_MACRO_ROWS)
+    _expected_macro = {_mslots[j]: SS01_ROWS[IFF_MACRO_ROWS[j]]
+                       for j in range(4)}
     macro = {r["row"]: r["value"] for r in records
-             if r["kind"] == "iff" and r["row"] in IFF_MACRO_ROWS}
-    if macro and macro != dict(SS01_ROWS):
+             if r["kind"] == "iff" and r["row"] in _mslots}
+    if macro and macro != _expected_macro:
         return {"error": "iff macro records must burn as the complete "
-                "SS0/SS1 tuple (484-487, exact words)"}
+                f"SS0/SS1 tuple ({_mslots[0]}-{_mslots[-1]}, exact words)"}
     if retarget_seen and set(retarget_seen) != set(retargets):
         return {"error": "iff placement policy: retarget must be burned "
                 "as its complete pair (header+data)"}
@@ -7101,9 +7187,13 @@ def _retarget_pair_gate(rd, wr, records):
     in `old`: the page sends 0 for rows it could not read, which would let
     the header burn and then abort the data row. Read-only."""
     try:
+        # a p2p retarget lives in the factory IFF window (rows >= 488);
+        # SS0/SS1 macro slots always sit inside the FF region (<= 487),
+        # canonical or shifted down past canaries — so the range test,
+        # not the canonical tuple, is what separates the two kinds.
         pair = [rec for rec in records
                 if rec.get("kind") == "iff"
-                and rec["row"] not in IFF_MACRO_ROWS]
+                and not FF_START <= rec["row"] <= FF_END]
         if not pair:
             return None
         try:
@@ -7175,9 +7265,9 @@ def _burn_records(bar, records, bdf, params, stats):
     pair_err = _retarget_pair_gate(ro, ro.wr, records)
     for i, rec in enumerate(records):
         if (rec.get("kind") == "iff"
-                and rec["row"] not in IFF_MACRO_ROWS
+                and not FF_START <= rec["row"] <= FF_END
                 and not any(r.get("kind") == "iff"
-                            and r["row"] not in IFF_MACRO_ROWS
+                            and not FF_START <= r["row"] <= FF_END
                             for r in records[:i])):
             pair_err = _retarget_pair_gate(ro, ro.wr, records)
         # Fresh read of the card before EVERY record, over everything still
