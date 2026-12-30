@@ -1,12 +1,15 @@
 # GA100 Fuse Console
 
-A web console for the NVIDIA CMP 170HX and other GA100 cards. It turns the
+A web console for the 8 GB version of the NVIDIA CMP 170HX. It turns the
 healthy parts the factory switched off back on, guides you through the A100
 conversion, and then monitors, overclocks and benchmarks the card.
 
 > **Burning fuses is permanent and can destroy your card.** There is no undo.
 > You use this tool at your own risk. The developers accept no responsibility
 > for damaged cards, computers or data.
+
+> **Not for the 10 GB CMP 170HX.** The unlock is made for the 8 GB version only.
+> The [user guide](docs/USER-GUIDE.md) shows how to check which one you have.
 
 ![The plan step: what will be unlocked on this card](docs/images/guide-plan.png)
 
@@ -31,7 +34,7 @@ the burn queue, and VBIOS and InfoROM tools.
 
 ## What you need
 
-- A CMP 170HX in a Linux computer that starts with systemd
+- An 8 GB CMP 170HX in a Linux computer that starts with systemd
 - A Raspberry Pi Pico 2 or Pico 2 W and four short wires
 - A soldering iron, or a 3D-printed
   [solderless jig](docs/USER-GUIDE.md#option-b-use-a-solderless-jig)

@@ -1,6 +1,6 @@
 # User guide
 
-This guide takes a stock CMP 170HX to a fully unlocked card and, if you want
+This guide takes a stock 8 GB CMP 170HX to a fully unlocked card and, if you want
 it, on to an 80 GB A100. Follow the parts in order. For every tool and setting,
 see the [Advanced mode guide](ADVANCED-GUIDE.md).
 
@@ -16,9 +16,24 @@ see the [Advanced mode guide](ADVANCED-GUIDE.md).
 > There is no undo. Do not turn off or unplug the computer during a burn or a
 > flash. You do this at your own risk.
 
+> **Only for the 8 GB CMP 170HX.** Do not use this guide or the console's burn
+> plan on the 10 GB version. It is a different card, and the console does not
+> stop you.
+
+**Check which version you have.** Run this on the computer with the card:
+
+```sh
+lspci -nn | grep -i nvidia
+```
+
+| The line contains | Your card |
+|---|---|
+| `10de:20c2` | 8 GB version. You can continue |
+| `10de:2082` | 10 GB version. **Stop here** |
+
 **You need**
 
-- A CMP 170HX installed in a Linux computer
+- An 8 GB CMP 170HX installed in a Linux computer
 - A Raspberry Pi Pico 2 or Pico 2 W and a USB cable
 - Four short wires, and either a fine-tipped soldering iron or a 3D-printed
   [solderless jig](#option-b-use-a-solderless-jig)
@@ -103,6 +118,21 @@ housing back.
 > airflow.
 
 Put the card back and plug the Pico into a USB port **of the same computer**.
+
+### Set the PCIe link speed to Gen1
+
+Some motherboards do not detect the card at the first restart after the burn.
+Setting the link speed to Gen1 helps the computer find the card, so that you can
+go on and flash the A100 VBIOS.
+
+1. Turn the computer on and open its BIOS settings, usually with **Del** or
+   **F2**.
+2. Find the link speed of the slot the card is in. It is often called **PCIe
+   Link Speed** or **PCIe Slot Speed**.
+3. Set it to **Gen1**, then save and exit.
+
+Leave it at Gen1 until the A100 conversion is finished. Part 4 tells you when to
+change it back.
 
 ---
 
@@ -212,7 +242,8 @@ Check that the number of cores matches your plan. Then press **Save full
 report** and keep a copy on another computer.
 
 **Not converting to an A100?** You are done here. Continue with
-[part 5](#5-resize-the-bar-and-load-the-driver).
+[part 5](#5-resize-the-bar-and-load-the-driver). You can try the link speed on
+**Auto**. If the computer then does not find the card, set it back to Gen1.
 
 ---
 
@@ -237,6 +268,10 @@ Do the five parts in order. Each one opens when the one before it is done.
 4. **Turn on ECC.** Press **Test run** first. When it passes, press **Turn on
    ECC**.
 5. **Cold restart** once more.
+
+**Set the link speed back.** The card is now an A100. Open the computer's BIOS
+settings and change the PCIe link speed from Gen1 to **Auto** or **Gen4**. At
+Gen1 the card works, but data moves to and from it much more slowly.
 
 ---
 
@@ -349,6 +384,7 @@ stops within two minutes of applying them, the next startup skips them.
 |---|---|
 | The page does not open | Wait a minute after a restart. Then run `sudo systemctl status ga100-fuse-console` |
 | No card found | Turn the computer off and reseat the card and its power cables |
+| The card is not found after the burn | [Set the PCIe link speed to Gen1](#set-the-pcie-link-speed-to-gen1), then do a cold restart |
 | No Pico found | Use a USB cable that carries data, then try another port |
 | Most shots are not reaching the card | Check the four wires, ground first. With a jig, turn the computer off and check that every pin touches its point |
 | The hunt keeps failing | Check that the fan is running, let the card cool, do a cold restart and start the hunt again |

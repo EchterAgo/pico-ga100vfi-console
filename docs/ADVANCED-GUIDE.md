@@ -20,6 +20,9 @@ console is running.
 > safety checks as Simple mode, but it also lets you enter your own values. The
 > console cannot tell whether a value you typed is a good idea.
 
+> **Only for the 8 GB CMP 170HX.** Do not burn a 10 GB card. The console does
+> not stop you. [Check which version you have](USER-GUIDE.md) first.
+
 ---
 
 ## 1. Find your way around
@@ -171,7 +174,9 @@ card. Use it if you decide not to burn.
    only for this exact queue, so any change needs a new check.
 2. Wait until **burn window** says **OPEN**.
 3. Press **Arm & burn queue**, read the message, type `BURN` and confirm.
-4. When it has finished, press **Cold reboot** at the top of the page.
+4. When it has finished, press **Cold reboot** at the top of the page. If the
+   card is not found afterwards, [set the PCIe link speed to
+   Gen1](USER-GUIDE.md#set-the-pcie-link-speed-to-gen1).
 5. Run a new full dump and compare it with your plan.
 
 You can check the queue before the hunt to find problems early. If more than five
