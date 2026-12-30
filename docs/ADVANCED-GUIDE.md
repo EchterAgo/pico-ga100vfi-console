@@ -20,8 +20,9 @@ console is running.
 > safety checks as Simple mode, but it also lets you enter your own values. The
 > console cannot tell whether a value you typed is a good idea.
 
-> **Only for the 8 GB CMP 170HX.** Do not burn a 10 GB card. The console does
-> not stop you. [Check which version you have](USER-GUIDE.md) first.
+> **Only for the 8 GB CMP 170HX.** A burn made for the 8 GB version can destroy a
+> 10 GB card, and the console does not check this for you. [Check which version
+> you have](USER-GUIDE.md#check-which-version-you-have) first.
 
 ---
 
@@ -166,7 +167,7 @@ card. Use it if you decide not to burn.
 ## 5. Burn the queue
 
 > This step is permanent. Do not turn off or unplug the computer until it has
-> finished.
+> finished. Burn 8 GB cards only.
 
 ![The burn queue](images/advanced-queue.png)
 

@@ -8,8 +8,10 @@ conversion, and then monitors, overclocks and benchmarks the card.
 > You use this tool at your own risk. The developers accept no responsibility
 > for damaged cards, computers or data.
 
-> **Not for the 10 GB CMP 170HX.** The unlock is made for the 8 GB version only.
-> The [user guide](docs/USER-GUIDE.md) shows how to check which one you have.
+> **Not for the 10 GB CMP 170HX.** The unlock is made for the 8 GB version only
+> and can destroy a 10 GB card. The console does not check this for you, so
+> [check which version you have](docs/USER-GUIDE.md#check-which-version-you-have)
+> before you burn anything.
 
 ![The plan step: what will be unlocked on this card](docs/images/guide-plan.png)
 

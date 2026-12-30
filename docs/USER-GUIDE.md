@@ -17,10 +17,13 @@ see the [Advanced mode guide](ADVANCED-GUIDE.md).
 > flash. You do this at your own risk.
 
 > **Only for the 8 GB CMP 170HX.** Do not use this guide or the console's burn
-> plan on the 10 GB version. It is a different card, and the console does not
-> stop you.
+> plan on the 10 GB version. It is a different card, and a burn made for the 8 GB
+> version can destroy it. **The console does not check this for you.** Making
+> sure you have the right card is your responsibility.
 
-**Check which version you have.** Run this on the computer with the card:
+### Check which version you have
+
+Run this on the computer with the card, before you burn anything:
 
 ```sh
 lspci -nn | grep -i nvidia
@@ -31,7 +34,7 @@ lspci -nn | grep -i nvidia
 | `10de:20c2` | 8 GB version. You can continue |
 | `10de:2082` | 10 GB version. **Stop here** |
 
-**You need**
+### What you need
 
 - An 8 GB CMP 170HX installed in a Linux computer
 - A Raspberry Pi Pico 2 or Pico 2 W and a USB cable
@@ -222,6 +225,10 @@ close without warning. If it does, run the hunt again.
 ### Step 5: Burn
 
 > This step is permanent. Do not touch the computer until it has finished.
+>
+> **8 GB cards only.** If you have not checked your card yet, [do it
+> now](#check-which-version-you-have). The console also lets you burn a 10 GB
+> card.
 
 Press **Arm & burn queue**, read the message, type `BURN` and confirm.
 
