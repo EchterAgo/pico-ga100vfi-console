@@ -39,10 +39,10 @@ Wire the card first ([user guide, part 1](docs/USER-GUIDE.md#1-wire-the-pico-to-
 Then, on Ubuntu or Debian:
 
 ```sh
-SUDO_ASKPASS="$__hermes_sudo_dir/a" sudo "${__hermes_sudo_o[@]}" apt install git python3 python3-serial pciutils
+sudo apt install git python3 python3-serial pciutils
 git clone https://github.com/portz3r0/pico-ga100vfi-console.git
 cd pico-ga100vfi-console
-SUDO_ASKPASS="$__hermes_sudo_dir/a" sudo "${__hermes_sudo_o[@]}" env PYTHONPATH=host python3 -m ga100vfi.console --port 8790
+sudo env PYTHONPATH=host python3 -m ga100vfi.console --port 8790
 ```
 
 Open `http://localhost:8790` on that computer. From another computer, use its
@@ -80,9 +80,9 @@ Using several cards at once has only been tested with simulated cards.
 The console is optional. The original command-line tools are still included:
 
 ```sh
-SUDO_ASKPASS="$__hermes_sudo_dir/a" sudo "${__hermes_sudo_o[@]}" env PYTHONPATH=host python3 -m ga100vfi campaign --adaptive --bdf 0000:03:00.0
-SUDO_ASKPASS="$__hermes_sudo_dir/a" sudo "${__hermes_sudo_o[@]}" env PYTHONPATH=host python3 -m ga100vfi revert      # return voltage control to the card
-SUDO_ASKPASS="$__hermes_sudo_dir/a" sudo "${__hermes_sudo_o[@]}" env PYTHONPATH=host python3 -m ga100vfi.fusedump    # save a full fuse scan
+sudo env PYTHONPATH=host python3 -m ga100vfi campaign --adaptive --bdf 0000:03:00.0
+sudo env PYTHONPATH=host python3 -m ga100vfi revert      # return voltage control to the card
+sudo env PYTHONPATH=host python3 -m ga100vfi.fusedump    # save a full fuse scan
 ```
 
 Replace `0000:03:00.0` with your card's PCI address from `lspci`.
