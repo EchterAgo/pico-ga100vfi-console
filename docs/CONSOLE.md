@@ -28,6 +28,8 @@ shows how to run it as a [service](USER-GUIDE.md#2-install-the-console).
 
 ## Tabs in Advanced mode
 
+The [Advanced mode guide](ADVANCED-GUIDE.md) shows how to use them.
+
 | Tab | Purpose |
 |---|---|
 | Fuse Explorer | Fuse scan, core and memory map, saved scans |

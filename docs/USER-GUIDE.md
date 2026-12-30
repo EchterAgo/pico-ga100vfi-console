@@ -1,7 +1,8 @@
 # User guide
 
 This guide takes a stock CMP 170HX to a fully unlocked card and, if you want
-it, on to an 80 GB A100. Follow the parts in order.
+it, on to an 80 GB A100. Follow the parts in order. For every tool and setting,
+see the [Advanced mode guide](ADVANCED-GUIDE.md).
 
 1. [Wire the Pico to the card](#1-wire-the-pico-to-the-card)
 2. [Install the console](#2-install-the-console)
@@ -19,7 +20,9 @@ it, on to an 80 GB A100. Follow the parts in order.
 
 - A CMP 170HX installed in a Linux computer
 - A Raspberry Pi Pico 2 or Pico 2 W and a USB cable
-- Four short wires and a fine-tipped soldering iron
+- Four short wires, and either a fine-tipped soldering iron or a 3D-printed
+  [solderless jig](#option-b-use-a-solderless-jig)
+- A fan that blows air over the card
 - For the A100 conversion: a signed A100 80GB PCIe VBIOS file. This project
   does not supply one. Version `92.00.A0.00.03` is the one that was tested.
 
@@ -36,12 +39,12 @@ it, on to an 80 GB A100. Follow the parts in order.
    appears as a USB drive.
 3. Copy the file onto that drive. The Pico restarts by itself.
 
-**Solder the wires**
+**Connect the wires**
 
-Turn the computer off, unplug it and take the card out. Solder one wire to each
-point in the picture and one to any ground point on the card.
+Turn the computer off, unplug it and take the card out. The Pico connects to
+three points on the card and to ground. You can solder the wires or use a jig.
 
-![Where to solder on the card](images/wiring-points.png)
+![The connection points on the card](images/wiring-points.png)
 
 | Point on the card | Pin on the Pico |
 |---|---|
@@ -50,8 +53,54 @@ point in the picture and one to any ground point on the card.
 | Any ground point | GND (pin 3) |
 | `PEX_RST_BUF*` | GP22 (pin 29) |
 
-Keep the wires short. Connect them directly, without resistors. Check that no
-solder touches a neighbouring part.
+Keep the wires short. Connect them directly, without resistors.
+
+### Option A: Solder the wires
+
+Solder one wire to each point in the picture and one to any ground point. Check
+that no solder touches a neighbouring part.
+
+### Option B: Use a solderless jig
+
+This 3D-printed jig presses spring-loaded pins (pogo pins) onto the card, so you
+do not solder anything to the card itself. The wires are soldered to the pins.
+
+- Print file: [CMP 170HX pogo pin jig](https://cults3d.com/en/3d-model/tool/cmp170hx-pogopin-solderless-jig)
+- Pogo pins: the jig is made for [these](https://www.amazon.com.au/dp/B0FDKM9JLQ)
+
+![The jig on the back of the card](images/jig-fitted.jpg)
+
+With the jig placed as in the picture, the pins are, from left to right:
+
+| Pin | Wire in the picture | Point on the card | Pin on the Pico |
+|---|---|---|---|
+| 1 | Yellow | `I2CC_SCL` | GP1 (pin 2) |
+| 2 | Red | `I2CC_SDA` | GP0 (pin 1) |
+| 3 | Green | `PEX_RST_BUF*` | GP22 (pin 29) |
+| 4 | Black | Ground | GND (pin 3) |
+
+1. Print the jig, push in the four pins and solder a wire to the top of each.
+2. With the computer unplugged, take off the housing on the back of the card and
+   keep its screws. Leave the metal bracket around the chip and its screws alone.
+3. Place the jig as in the picture and fasten it with two of the housing screws.
+   Tighten them gently.
+4. Look from the side. Each pin must press on its own point and touch nothing
+   else:
+
+![Three pins pressing on their points](images/jig-pins.jpg)
+
+5. Connect the wires to the Pico as shown in the table.
+
+The jig is only for the unlock. Do not move it or the card until the last burn
+is finished. Then turn the computer off, unplug it, remove the jig and put the
+housing back.
+
+### Before you turn the computer on
+
+> **Keep the card cool.** The CMP 170HX has no fan of its own and can overheat,
+> even during the hunt. Point a fan at the card before you turn the computer on
+> and leave it running the whole time. Check that the jig does not block the
+> airflow.
 
 Put the card back and plug the Pico into a USB port **of the same computer**.
 
@@ -301,8 +350,8 @@ stops within two minutes of applying them, the next startup skips them.
 | The page does not open | Wait a minute after a restart. Then run `sudo systemctl status ga100-fuse-console` |
 | No card found | Turn the computer off and reseat the card and its power cables |
 | No Pico found | Use a USB cable that carries data, then try another port |
-| Most shots are not reaching the card | Check the four wires, ground first |
-| The hunt keeps failing | Let the card cool, do a cold restart and start the hunt again |
+| Most shots are not reaching the card | Check the four wires, ground first. With a jig, turn the computer off and check that every pin touches its point |
+| The hunt keeps failing | Check that the fan is running, let the card cool, do a cold restart and start the hunt again |
 | The window closed before the burn | Run the hunt again. Your plan is kept |
 | A burn stopped partway | Do not repeat it by hand. The changes already made are listed, and the rest stay in the plan. Open a new window and continue |
 | No picture or driver after burning the A100 ID | Expected until the A100 VBIOS is flashed in step 8 |

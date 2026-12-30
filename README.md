@@ -15,6 +15,9 @@ conversion, and then monitors, overclocks and benchmarks the card.
 **[User guide](docs/USER-GUIDE.md):** wiring, installation and every step from
 a stock card to a finished one, with pictures.
 
+**[Advanced mode guide](docs/ADVANCED-GUIDE.md):** single changes, hunt settings,
+the burn queue, and VBIOS and InfoROM tools.
+
 ## What it does
 
 | Area | What you get |
@@ -29,7 +32,10 @@ a stock card to a finished one, with pictures.
 ## What you need
 
 - A CMP 170HX in a Linux computer that starts with systemd
-- A Raspberry Pi Pico 2 or Pico 2 W, four short wires and a soldering iron
+- A Raspberry Pi Pico 2 or Pico 2 W and four short wires
+- A soldering iron, or a 3D-printed
+  [solderless jig](docs/USER-GUIDE.md#option-b-use-a-solderless-jig)
+- A fan that blows air over the card
 - For the A100 conversion only: a signed A100 80GB PCIe VBIOS file, which is
   not included
 
@@ -70,6 +76,7 @@ Using several cards at once has only been tested with simulated cards.
 | Document | For |
 |---|---|
 | [User guide](docs/USER-GUIDE.md) | Everyone |
+| [Advanced mode guide](docs/ADVANCED-GUIDE.md) | Users who want full control |
 | [Console reference](docs/CONSOLE.md) | Options, safety checks, files and web API |
 | [Firmware build](docs/BUILD.md) | Building the Pico firmware yourself |
 | [Automatic search](docs/ADAPTIVE.md) | How the hunt chooses its settings |
