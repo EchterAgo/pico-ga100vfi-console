@@ -31,6 +31,13 @@ FUSE_BASE, FUSE_SIZE = 0x820000, 0x6000
 ROW_COUNT = 512
 CTRL, ADDR, RDATA = 0x820000, 0x820004, 0x820008
 EN, DEBUG, SWIFF, IFF_CTRL, CTRL_PLM = 0x820040, 0x820060, 0x820088, 0x820028, 0x8200F8
+DSOV = 0x820084  # burn-window doorbell: 0 = window held, nonzero = closed
+# task 216 (owner E2E, locked card, NO glitch held): rows >= 488 are the
+# IFF/burn-window tail. They are NOT stably readable without a burn window,
+# so a no-window capture must not demand pass agreement there (the two
+# passes disagree on garbage and the card gets blamed — "its not the card
+# its probably your code"). Rows < 488 stay under the full agreement rule.
+IFF_TAIL_START = 488
 EXTRA_REGISTERS = (0, 0x120060, 0xD65C, 0xD604)
 BDF_RE = re.compile(r"[0-9a-f]{4}:[0-9a-f]{2}:[01][0-9a-f]\.[0-7]")
 PMC_BOOT_0 = 0x0
@@ -251,14 +258,62 @@ def preflight(bar) -> list:
 
 
 # -------------------------------------------------------------------- capture
+def _read_dsov(bar):
+    """task 216: DSOV tells whether a burn window is held (0) or closed.
+    Unreadable -> None; the caller fails CLOSED to the strict agreement."""
+    try:
+        return bar.checked(DSOV)
+    except CaptureError:
+        return None
+
+
+def pass_agreement(row0, row1, dsov):
+    """task 216: the double-pass agreement gate, split out so the locked-card
+    policy is unit-testable without hardware. Returns (untrusted_rows, diffs).
+
+    * dsov == 0 (burn window held) OR dsov is None (unreadable -> fail
+      closed): the FULL 512-row agreement is demanded — exactly as strict as
+      before. Any disagreement raises CaptureError.
+    * dsov != 0 (no burn window): only rows < IFF_TAIL_START (488) must
+      agree. Rows >= 488 are the IFF/burn-window tail, unreadable without a
+      window; they are returned as untrusted (the caller keeps the pass-0 raw
+      values) instead of refusing the whole capture on garbage.
+
+    The burn-path capture (inside an armed window, dsov == 0) is untouched:
+    full agreement, no untrusted tolerance."""
+    strict = dsov is None or dsov == 0
+    limit = ROW_COUNT if strict else IFF_TAIL_START
+    diffs = [(i, row0[i], row1[i])
+             for i in range(limit) if row0[i] != row1[i]]
+    if diffs:
+        detail = "; ".join(f"row {i}: {a:08X} vs {b:08X}"
+                           for i, a, b in diffs[:8])
+        raise CaptureError(
+            f"Physical fuse read passes disagree — {len(diffs)} "
+            f"row(s) flip between the two read passes "
+            f"({detail}{' ...' if len(diffs) > 8 else ''}) — the "
+            "unlock frame is unstable: re-hunt the goldilocks "
+            "window (and reseat power/riser if it persists) "
+            "before burning")
+    untrusted = [] if strict else list(range(IFF_TAIL_START, ROW_COUNT))
+    return untrusted, diffs
+
+
 def guarded_capture(bdf) -> dict:
     """Driver-bound manual capture. Returns a result dict; never raises.
 
     Success: {"rows": [...512 ints...], "passes_agree": True,
               "regs": {"before": {...}, "after": {...}},
-              "driver_bound": True, "ts": iso}
+              "driver_bound": True, "ts": iso, "dsov": int|None,
+              "untrusted_rows": [...], "rows_note": str}
     Failure: {"error": msg} (+ "conditions" when preflight refused).
-    """
+
+    task 216 (locked-card capture): with no burn window held (DSOV != 0) the
+    pass-agreement demand stops at row 488 — rows >= 488 are the IFF/burn-
+    window tail, unreadable without a window, and come back in
+    "untrusted_rows" (pass-0 raw values kept), never as a disagreement
+    refusal. A held window (DSOV == 0) keeps the full 512-row agreement
+    exactly as strict as before; the burn-path capture is untouched."""
     conds = None
     try:
         drv = driver_of(bdf)
@@ -276,10 +331,17 @@ def guarded_capture(bdf) -> dict:
                         "conditions": conds}
             with physical_mode(bar):
                 before = register_snapshot(bar)
+                # task 216: DSOV decides how strict the pass agreement may
+                # be. A held burn window (DSOV == 0) keeps the FULL 512-row
+                # agreement exactly as strict as before; with no window
+                # (DSOV != 0) only rows < 488 must agree and rows >= 488 are
+                # recorded untrusted (pass-0 raw) instead of refusing the
+                # capture on garbage. Unreadable DSOV fails closed (strict).
+                dsov = _read_dsov(bar)
                 row0 = [bar.row(i) for i in range(ROW_COUNT)]
                 row1 = [bar.row(i) for i in range(ROW_COUNT)]
                 after = register_snapshot(bar)
-                require(row0 == row1, "Physical fuse read passes disagree")
+                untrusted, _ = pass_agreement(row0, row1, dsov)
                 require(any(v not in (0, 0xFFFFFFFF) for v in row0),
                         "Fuse array is blank or unavailable")
             require(bar.identity() == bar.pci_device, "PCI identity changed during capture")
@@ -290,7 +352,15 @@ def guarded_capture(bdf) -> dict:
         return {"rows": row0, "passes_agree": True,
                 "regs": {"before": before, "after": after},
                 "driver_bound": True,
-                "ts": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+                "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                # task 216: with no burn window the IFF tail (rows >= 488) is
+                # unreadable — recorded untrusted (pass-0 raw), never a
+                # disagreement refusal. Empty when a window was held (strict).
+                "dsov": dsov,
+                "untrusted_rows": untrusted,
+                "rows_note": ("rows >= 488 unreadable (no burn window) — "
+                              "recorded untrusted from pass 0" if untrusted
+                              else "")}
     except CaptureError as e:
         out: dict = {"error": str(e)}
         if conds is not None:

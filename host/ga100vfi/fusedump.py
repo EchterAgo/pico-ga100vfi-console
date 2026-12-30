@@ -40,6 +40,12 @@ import sys
 import time
 from datetime import datetime
 
+try:
+    from .barwindow import check_open
+except ImportError:                 # run as a single file
+    def check_open():
+        pass
+
 FUSECTRL       = 0x820000
 FUSEADDR       = 0x820004
 FUSERDATA      = 0x820008   # read side of the row data register
@@ -86,10 +92,10 @@ SHADOW_REGS = {
     "NVLINK_DEFECTIVE": 0x82068C,
     # Defect planes for the remaining compute-unlock FF fields (offsets =
     # FF_FIELD_DEFECT, service.py). 0x820698/0x8205E8/0x8203AC have never
-    # been read on this fleet (evidence/40 §2) — the SHADOW_REGS capture
+    # been read on this fleet (rev-40 §2) — the SHADOW_REGS capture
     # loop tolerates a failed read (value None) so one unreadable plane
     # cannot kill the shadow dict; the console then CARRIES that field's
-    # bits from the card's current word and labels it (evidence/40 §3).
+    # bits from the card's current word and labels it (rev-40 §3).
     # NOTE: the raw hex-window sweep below reads these offsets UNGUARDED
     # (pre-existing sweep behaviour) — a plane that faults on EVERY read
     # would still die there, not here.
@@ -144,7 +150,7 @@ def bits(mask):
 
 # Fingerprint input: the EXPLICIT four defect planes + SBFE only. Adding
 # SHADOW_REGS keys must never change existing dumps' fingerprints, so this
-# tuple is deliberately NOT derived from SHADOW_REGS (evidence/40 §4).
+# tuple is deliberately NOT derived from SHADOW_REGS (rev-40 §4).
 FP_KEYS = ("GPC_DEFECTIVE", "FBP_DEFECTIVE", "FBPA_DEFECTIVE",
            "NVLINK_DEFECTIVE")
 
@@ -286,6 +292,7 @@ class Bar:
 
     def __init__(self, bdf):
         self.path = f"/sys/bus/pci/devices/{bdf}/resource0"
+        check_open()
         self.fd = os.open(self.path, os.O_RDWR | os.O_SYNC | os.O_CLOEXEC)
         try:
             self.mm = mmap.mmap(self.fd, MAP_SIZE, mmap.MAP_SHARED,

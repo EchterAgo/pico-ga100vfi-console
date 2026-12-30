@@ -23,6 +23,7 @@ Exponential recency decay lets the search follow thermal drift.
 """
 from __future__ import annotations
 
+import json
 import math
 import random
 from dataclasses import dataclass
@@ -772,3 +773,125 @@ class Planner:
 
         if outcome in ("crc_fail", "warm"):
             self._spawn_neighbors(arm, outcome, shot.v_dip_mv)
+
+
+# One short dip that ends just after PEX_RST release. Field report from a
+# tool user (2026-12-19) for cards the three-pulse search does not open:
+#   --pulses 1 --pw 82 --delay 0 --t-dip -58 --v-restore 780 --cooldown 4,
+#   v_dip 312-354, three shots per step.
+# The Planner cannot reach it: its pulse count is fixed, its delay starts at
+# 60 us and its width at 150 us.
+SHORT_PULSE = {"delay": 0, "pw": 82, "pulses": 1, "t_dip": -58,
+               "v_restore": 780}
+SHORT_PULSE_MV = (312, 354)
+SHORT_PULSE_REST_S = 4.0
+
+
+class Hunt:
+    """Chooses what to fire: known settings, then the Planner's search with
+    regular turns of the short single pulse.
+
+    next_shot() may be called again for a shot that never fired; the schedule
+    only advances in record().
+    """
+
+    KNOWN_SHOTS = 12       # repeats of the settings that opened this card
+    SEARCH_FIRST = 60      # most logged wins came within 54 shots
+    SHORT_TURN = 24        # 8 voltage steps x 3 shots
+    SEARCH_TURN = 36
+
+    def __init__(self, planner: Planner, base: dict, known: dict | None = None,
+                 short_pulse: bool = True):
+        self.planner, self.base, self.known = planner, base, known
+        lo, hi = (mv_to_code(v) for v in SHORT_PULSE_MV)
+        # shallow to deep: the gentlest dips first
+        self.short_codes = [c for c in reversed(planner.codes)
+                            if short_pulse and lo <= c <= hi]
+        self.short_log: dict[int, list[str]] = {}
+        self.short_i = 0
+        self.n = 0
+        self.method = "search"
+        self._shot: Shot | None = None
+
+    def _short_live(self) -> list[int]:
+        # a step that only ever drops the card off the bus is not worth more
+        return [c for c in self.short_codes
+                if len(self.short_log.get(c, [])) < 4
+                or set(self.short_log[c]) != {"lost"}]
+
+    def _pick(self) -> str:
+        n = self.n
+        if self.known:
+            if n < self.KNOWN_SHOTS:
+                return "known"
+            n -= self.KNOWN_SHOTS
+        if not self._short_live():
+            return "search"
+        # a card opened by a short pulse before gets short pulses first
+        if not (self.known and self.known["pulses"] == 1):
+            if n < self.SEARCH_FIRST:
+                return "search"
+            n -= self.SEARCH_FIRST
+        turn = n % (self.SHORT_TURN + self.SEARCH_TURN)
+        return "short" if turn < self.SHORT_TURN else "search"
+
+    def next_shot(self) -> dict:
+        """v_dip, delay, pw, pulses, t_dip, v_restore, gap, rest_s, method."""
+        self.method = self._pick()
+        if self.method == "known":
+            k = self.known
+            step = (0, 0, 1, 0, -1, 0)[self.n % 6]
+            out = {**self.base, **k,
+                   "v_dip": round((mv_to_code(k["v_dip"]) + step) * LSB_MV)}
+        elif self.method == "short":
+            live = self._short_live()
+            out = {**self.base, **SHORT_PULSE, "rest_s": SHORT_PULSE_REST_S,
+                   "v_dip": round(live[self.short_i % len(live)] * LSB_MV)}
+        else:
+            s = self.planner.next_shot()
+            out = {**self.base, "v_dip": s.v_dip_mv, "delay": s.delay_us,
+                   "pw": s.pw_us}
+        self._shot = Shot(out["v_dip"], out["delay"], out["pw"])
+        self._same_shape = all(out[k] == self.base[k] for k in
+                               ("pulses", "t_dip", "v_restore", "gap"))
+        phase = ((self.planner.last_decision or {}).get("phase")
+                 if self.method == "search" else self.method)
+        return {"rest_s": 0.0, **out, "method": self.method, "phase": phase}
+
+    def record(self, outcome: str, learn: bool = True) -> None:
+        """The last shot fired and gave `outcome`. learn=False keeps it out
+        of the search (first shot of a boot)."""
+        if self._shot is None:
+            return
+        self.n += 1
+        if self.method == "short":
+            self.short_i += 1
+            self.short_log.setdefault(mv_to_code(self._shot.v_dip_mv),
+                                      []).append(outcome)
+        if learn and self._same_shape and outcome not in ("poisoned",
+                                                          "goldilocks"):
+            self.planner.record(self._shot, outcome)
+        self._shot = None
+
+
+def known_settings(lines, serial) -> dict | None:
+    """The newest goldilocks.jsonl settings that opened this exact card."""
+    best = None
+    for line in lines:
+        try:
+            d = json.loads(line)
+            if not serial or str(d.get("serial")) != str(serial):
+                continue
+            p = d["profile"]
+            k = {"v_dip": int(p["v_dip_mv"]), "delay": int(p["delay"]),
+                 "pw": int(p["pw"]), "pulses": int(p["pulses"]),
+                 "gap": int(p["gap"]), "t_dip": int(p["t_dip_us"]),
+                 "v_restore": int(p["v_restore_mv"])}
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+        if (200 <= k["v_dip"] <= 500 and 1 <= k["pulses"] <= 16
+                and 500 <= k["v_restore"] <= 787 and 36 <= k["pw"] <= 2000
+                and 0 <= k["delay"] <= 1000 and 0 <= k["gap"] <= 5000
+                and -1000 < k["t_dip"] <= 500):
+            best = k
+    return best

@@ -26,6 +26,8 @@ import struct
 import subprocess
 from datetime import datetime
 
+from ..barwindow import check_open
+from ..fusedump import find_ga100s
 from . import hbmmap as hm
 
 GP_IOC_MAGIC = 0x47
@@ -56,6 +58,62 @@ STACKS = (
 
 BDF_RE = re.compile(r"([0-9a-fA-F]{4}):([0-9a-fA-F]{2}):([0-9a-fA-F]{2})"
                     r"\.([0-7])")
+
+# WHOLE-string PCI address: optional 4-hex (sysfs) or 8-hex (nvidia-smi)
+# domain. Strict on purpose — hbm_info must never let prose through.
+BDF_STRICT_RE = re.compile(
+    r"\A(?:([0-9a-fA-F]{4}|[0-9a-fA-F]{8}):)?"
+    r"([0-9a-fA-F]{2}):([0-9a-fA-F]{2})\.([0-7])\Z")
+
+
+def canonical_bdf(raw):
+    """Validate `raw` as a PCI address, canonicalized to the sysfs form.
+
+    Accepts nvidia-smi's 8-hex-domain spelling 00000000:03:00.0 and the
+    plain 0000:03:00.0; returns the lowercased 4-domain address, or None
+    when raw is not exactly an address. A driver-less host's
+    'NVIDIA-SMI has failed...' banner must never become a bdf (the bench
+    2026-12-07 incident that made the banner a sysfs device name).
+    """
+    s = (raw or "").strip().lower()
+    m = BDF_STRICT_RE.match(s)
+    if not m:
+        return None
+    dom = (m.group(1) or "0000")[-4:]
+    return f"{dom}:{m.group(2)}:{m.group(3)}.{m.group(4)}"
+
+
+def default_bdf(sysfs_root="/sys/bus/pci/devices"):
+    """Resolve the target bdf when no ?bdf= was given: (bdf, note, error).
+
+    nvidia-smi is only trusted when it RAN (returncode 0) AND its
+    pci.bus_id parses as a real address. On driver-less hosts — the
+    NORMAL surgery state — nvidia-smi exits non-zero with a banner, so
+    fall back to a sysfs GA100 scan: find_ga100s from fusedump, the
+    same helper service.valid_bdf uses (vendor 0x10de + GA100 device
+    ids; importable stdlib-only, no scan duplicated here). Multiple
+    GA100s: take the first, sorted (find_ga100s returns sorted), with
+    an honest note — mirroring service.effective_bdf/default_note.
+    """
+    try:
+        p = subprocess.run(["nvidia-smi", "--query-gpu=pci.bus_id,name",
+                            "--format=csv,noheader"],
+                           capture_output=True, text=True, timeout=10)
+        if p.returncode == 0:
+            for line in p.stdout.strip().splitlines():
+                bdf = canonical_bdf(line.split(",")[0])
+                if bdf:
+                    return bdf, None, None
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    cards = find_ga100s(sysfs_root)
+    if cards:
+        note = (f"{len(cards)} GA100s present ({', '.join(cards)}) — "
+                f"using {cards[0]}; pass ?bdf= to pick another"
+                if len(cards) > 1 else None)
+        return cards[0], note, None
+    return None, None, ("no GA100 found on this host — insert the card "
+                        "or pass ?bdf=")
 
 
 def _bdf_key(bdf):
@@ -94,6 +152,7 @@ def _reader_gpcprobe(bdf):
 def _reader_resource0(bdf):
     """(rd, source, closer) via sysfs resource0 (driver must be unbound)."""
     path = f"/sys/bus/pci/devices/{bdf}/resource0"
+    check_open()
     f = os.open(path, os.O_RDWR | os.O_SYNC | os.O_CLOEXEC)
     try:
         mm = mmap.mmap(f, 0x1000000, mmap.MAP_SHARED, mmap.PROT_READ)
@@ -189,18 +248,23 @@ def collect(rd, bdf, smi):
     }
 
 
-def hbm_info(bdf=None):
-    """GET /api/hbm payload. Tries gpcprobe (driver bound) then resource0."""
-    if not bdf:
-        try:
-            p = subprocess.run(["nvidia-smi", "--query-gpu=pci.bus_id,name",
-                                "--format=csv,noheader"],
-                               capture_output=True, text=True, timeout=10)
-            first = p.stdout.strip().splitlines()[0]
-            bdf = first.split(",")[0].strip().lower()
-        except (OSError, subprocess.TimeoutExpired, IndexError):
-            return {"error": "no GPU found and no bdf given"}
-    bdf = bdf.lower()
+def hbm_info(bdf=None, sysfs_root="/sys/bus/pci/devices"):
+    """GET /api/hbm payload. Tries gpcprobe (driver bound) then resource0.
+
+    Response hygiene: the 'bdf' field is always null or a valid canonical
+    address — never prose. 'tried' names every reader that failed and why.
+    """
+    note = None
+    if bdf:
+        cand = canonical_bdf(bdf)
+        if cand is None:
+            return {"bdf": None,
+                    "error": f"not a PCI address: {str(bdf)[:160]}"}
+        bdf = cand
+    else:
+        bdf, note, error = default_bdf(sysfs_root)
+        if bdf is None:
+            return {"bdf": None, "error": error}
     err = []
     for opener in (_reader_gpcprobe, _reader_resource0):
         try:
@@ -211,6 +275,8 @@ def hbm_info(bdf=None):
         try:
             out = collect(rd, bdf, _smi(bdf))
             out["source"] = source
+            if note:
+                out["note"] = note
             out["ts"] = datetime.now().isoformat(timespec="seconds")
             # live stats for the consolidated die map: temps, util, power,
             # PCIe link + throughput (one nvidia-smi call, pure reads)

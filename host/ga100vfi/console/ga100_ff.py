@@ -24,6 +24,12 @@ import sys
 import time
 import uuid
 
+try:
+    from ..barwindow import check_open
+except ImportError:                 # run as a single file
+    def check_open():
+        pass
+
 
 class Refusal(RuntimeError):
     """Evidence, mapping, or controller state is insufficient to continue."""
@@ -40,7 +46,8 @@ FF_START, ROW_COUNT = 222, 512
 GEN3_BIT = 9
 CMP_DEVICE, A100_DEVICE = 0x20C2, 0x20B5
 FEATURES = ("sms", "vram", "nvlink", "pcie", "devid", "sm_speed",
-            "mig", "nvdec", "nvjpg", "ofa", "ecc", "opengl", "vgx", "p2p")
+            "mig", "nvdec", "nvjpg", "ofa", "ecc", "opengl", "vgx", "p2p",
+            "ss_override")
 FEATURE_NAMES = {"sms": "SMs", "vram": "VRAM partitions", "nvlink": "NVLink",
                  "pcie": "PCIe speed", "devid": "DEVID (A100 PCIe 80GB identity)",
                  "sm_speed": "SM instruction speed (native FF + FP64 column)",
@@ -48,7 +55,9 @@ FEATURE_NAMES = {"sms": "SMs", "vram": "VRAM partitions", "nvlink": "NVLink",
                  "nvjpg": "NVJPG JPEG decoding", "ofa": "OFA optical flow",
                  "ecc": "Native ECC + row remapping + poison (column fuses)",
                  "opengl": "OpenGL (native column)", "vgx": "VGX/vGPU (native column)",
-                 "p2p": "P2P privileges (retarget existing trap-13 IFF)"}
+                 "p2p": "P2P privileges (retarget existing trap-13 IFF)",
+                 # task 182 (177 §1): display label verbatim.
+                 "ss_override": "Compute override (permanent)"}
 DP, OPENGL, VGX = 0x820224, 0x820200, 0x820510
 SPEED_REGISTERS = {"speed_ffma": 0x82059C, "speed_fmla16": 0x8207D4,
                    "speed_fmla32": 0x8207D8,
@@ -65,7 +74,26 @@ ECC_IFF_TARGETS = {ECC_EN: (1, 1), SM_TTU_EN: (0, 1)}
 ECC_IFF_RETIRED_REASON = (
     "ECC shadow recipe retired: the verified c2 cold-boot trial left ECC and poison disabled. "
     "Additional ECC IFF programming is disabled; use the separate native column option.")
-IFF_FEATURE_TARGETS = {}
+# task 182 (177 §1, values GPU2-verified — 180 §1): the SS0/SS1
+# boot-instruction tuple, the PERMANENT compute override. The four words
+# are byte-identical on every burned dump reachable (five serials, zero
+# variance); the SS1 write value is the single constant 0x00000008 (the
+# ALLSPARK :482-483 parentheticals are stock READOUTS the override
+# replaces, not per-die targets — 180 §1). Decode (decode_iff):
+# 0x082381FD = WRITE_DW to 0x0082381C (FEAT_OVR_SM_SPD SS0) data
+# 0x88888888; 0x0823823D = WRITE_DW to 0x00823820 (SS1) data 0x00000008.
+# make_plan's encoder ((addr>>2)<<6)|0x3D reproduces both headers
+# byte-for-byte — no new placement math; the append lands at
+# snapshot.end - 2*N (rows 484-487 on a virgin card with end 488).
+SS0_ADDR, SS1_ADDR = 0x82381C, 0x823820
+SS0_VALUE, SS1_VALUE = 0x88888888, 0x00000008
+SS01_ROWS = {484: 0x082381FD, 485: 0x88888888,
+             486: 0x0823823D, 487: 0x00000008}
+# task 182: the value-equality replay hook (make_plan's IFF_FEATURE_TARGETS
+# loop) — after planning, the new stream must leave SS0/SS1 at the
+# verified values (belt-and-braces on top of word equality, 177 §1).
+IFF_FEATURE_TARGETS = {"ss_override": {SS0_ADDR: (SS0_VALUE, 0xFFFFFFFF),
+                                       SS1_ADDR: (SS1_VALUE, 0xFFFFFFFF)}}
 IFF_COUNTS = {0: 1, 0x1C: 3, 0x1D: 2, 0x1E: 1, 0x1F: 1}
 
 
@@ -96,10 +124,57 @@ COLUMN_FEATURES = {"ecc": COLUMN_FIELDS, "sm_speed": (DP_COLUMN,),
 ALL_COLUMN_FIELDS = (*COLUMN_FIELDS, DP_COLUMN, OPENGL_COLUMN, VGX_COLUMN)
 COLUMN_ALLOWLIST = {(s.row + copy, s.burn_bit): s.name
                     for s in ALL_COLUMN_FIELDS for copy in (0, 1)}
+# task-161: PLAIN display names for the column fields. Inventory notes render
+# VERBATIM from the payload (p46 A4 verbatim contract; notesHtml unwrapped),
+# so a note may not carry the raw OPT_* register name (OLD150 OPT_ rule).
+# Wording mirrors gui.py's PLAIN150 OPT_ map / 151-blessed copy; .get() falls
+# back to the raw name for any future field until a plain name is added here.
+COLUMN_PLAIN = {
+    "OPT_ECC_EN": "the error-correction switch",
+    "OPT_ROW_REMAPPER_EN": "the bad-row repair switch",
+    "OPT_SM_TTU_EN_CONTROL": "the SM_TTU control",
+    "OPT_SM_SPEED_SELECT_DP_CONTROL": "the double-precision speed-control switch",
+    "OPT_OPENGL_EN": "the OpenGL switch",
+    "OPT_VGX_EN": "the VGX/vGPU switch",
+}
 
 
 def column_specs(features):
     return tuple(s for name in features for s in COLUMN_FEATURES.get(name, ()))
+
+
+# A burn can stop after any record, so parts are released before the group
+# that contains them, and the A100 ID comes last.
+BURN_ORDER_CHAIN1 = (11, 12, 13, 14, 15, 16, 17, 24, 25, 26, 27, 28, 8, 5, 6, 7, 20, 21, 19)
+DEVID_BLOCKS = (37, 38)
+
+
+def burn_rank(chain, block):
+    if chain == 1 and block in BURN_ORDER_CHAIN1:
+        return (0, BURN_ORDER_CHAIN1.index(block), 0)
+    if chain == 2 and block in DEVID_BLOCKS:
+        return (2, chain, block)
+    return (1, chain, block)
+
+
+def burn_order_error(words):
+    seen_gpc = seen_fbp = seen_id = False
+    for word in words:
+        chain = word & 31
+        block = (word >> 6) & 1023
+        if chain == 1 and block in (11, 12, 13, 14, 15, 16, 17, 24, 25, 26, 27, 28) and seen_gpc:
+            return "burn order: a core group would be switched on before its cores are ready"
+        if chain == 1 and block in (8, 5, 6, 7, 20, 21) and seen_fbp:
+            return "burn order: a memory partition would be switched on before its parts are ready"
+        if chain == 2 and block in DEVID_BLOCKS:
+            seen_id = True
+        elif seen_id:
+            return "burn order: the A100 ID must be the last fuse record"
+        if chain == 1 and block == 8:
+            seen_gpc = True
+        if chain == 1 and block == 19:
+            seen_fbp = True
+    return None
 
 
 @dataclass(frozen=True)
@@ -329,6 +404,103 @@ def legacy_ecc_feature(snapshot):
     return feature
 
 
+def ss_override_feature(snapshot):
+    """task 182 (177 §1): the SS0/SS1 boot-instruction tuple — the
+    PERMANENT compute override, proposed as iff_targets so make_plan
+    appends the two WRITE_DW pairs at snapshot.end - 4..end - 1 (rows
+    484-487 on a virgin card with the factory end 488). Detection
+    mirrors the legacy-ECC path above: iff_register_state over the
+    card's OWN IFF stream decides missing vs already-burned (a burned
+    card empties iff_targets — the records are existing boot
+    instructions; there is no 1->0). A foreign word in a macro slot, a
+    half-present tuple, or a boundary that is not the verified 4-row
+    window is BLOCKED — fail-closed, never auto-repaired (177 §1)."""
+    rows = snapshot.rows
+    targets = IFF_FEATURE_TARGETS["ss_override"]
+    state = iff_register_state(snapshot.iff_commands, targets)
+    missing = {a: value for a, (value, relevant) in targets.items()
+               if not iff_register_matches(state, a, value, relevant)}
+    blocked = ""
+    # foreign-word check FIRST: the most specific refusal (and the one
+    # the OCCUPIED fixture must surface — /macro slot 486/).
+    for row in sorted(SS01_ROWS):
+        cur = rows[row]
+        if cur != 0 and cur != SS01_ROWS[row]:
+            blocked = (f"macro slot {row} holds a foreign word — only the "
+                       "GPU2-verified SS0/SS1 tuple may occupy the macro "
+                       "slots; manual diagnosis required, no auto-repair")
+            break
+    if not blocked:
+        # half-tuple: one macro pair's rows carry a word while the other
+        # pair is blank — the boundary situation the verified append
+        # cannot serve (177 §1 half-present rule).
+        occupied = [any(rows[r] != 0 for r in (484, 485)),
+                    any(rows[r] != 0 for r in (486, 487))]
+        if sum(occupied) == 1:
+            blocked = ("SS0/SS1 stream is half-present; appending under a "
+                       "moved boundary would need a new command slot "
+                       "outside the macro slots — manual diagnosis required")
+        elif missing and snapshot.end != 488:
+            # some other bit5 stream start exists with the tuple missing:
+            # the append slots are not the verified 4-row window (this is
+            # how a bench-shape card with a moved boundary blocks by
+            # design — 185 HIT-C's p4-mock case).
+            blocked = ("the card's IFF boundary is row " + str(snapshot.end) +
+                       ", not the verified 4-row window (rows 484-487) — "
+                       "the SS0/SS1 append slots are not this card's; "
+                       "manual diagnosis required")
+    burned = not missing
+    feature = Feature(
+        "ss_override", {},
+        ("Boot-instruction records already burned (SS0/SS1) — the speed "
+         "override is permanent; nothing left to propose" if burned else
+         "Permanent compute override: the two GPU2-verified "
+         "boot-instruction writes (SS0/SS1) that keep full speed after a "
+         "restart"),
+        "No floorsweep or column bits changed",
+        blocked=blocked,
+        notes=[
+            # 180 HIT-3 verbatim (185 CORRECTED WRITER TEXT): the
+            # verified-count line — never quote the brick card
+            # 1000000000006 inside a verified-count line.
+            "burned on four bench cards (burn journal); OTP readback "
+            "verified on three post-burn dumps (\u20261000000000001, "
+            "\u20261000000000002, \u20261000000000003); one further "
+            "archived card carries the identical four words; one burned "
+            "card (\u20261000000000007) is journal-only.",
+            # 177 §4 first caveat, honest: never claim A100 compute
+            # verified (169: the post dumps are driver_bound=false).
+            "A100-VBIOS compute after these burns is NOT verified "
+            "cold-boot with a live driver (the post-burn dumps are "
+            "driver_bound=false — behavior UNKNOWN); this is a verified "
+            "burn, not a verified cold boot.",
+            # 177 §4 second caveat: the tuple's provenance.
+            "The tuple is NOT in the ALLSPARK Part-4 record stream; it "
+            "is the Part-6 FEAT_OVR pair landed as boot instructions. "
+            "Source says 'verified burn', which is exactly what it is.",
+            # 177 §4 third caveat: the FEAT_OVR neighbours stay out.
+            # (The sheet's NEVER line names FEAT_OVR_QUADRO 0x823808 +
+            # FUSE_QUADRO_WR_SEC per 185; FUSE_QUADRO_WR_SEC is read
+            # nowhere and gated never — 180 §2.)
+            "Never bundle FEAT_OVR_QUADRO 0x823808 nor the FEAT_OVR_PLM "
+            "word; both stay outside the allowlist by construction.",
+            # 177 §3: the tuple burns as one campaign tail, IFF last.
+            "Burns as one campaign tail: the four records queue in tuple "
+            "order (484-487) and burn after the FF records — IFF last, "
+            "like the GPU2 journals show.",
+        ],
+        iff_targets=missing)
+    if burned:
+        feature.notes.append(
+            "The records are existing boot instructions — left untouched; "
+            "nothing is re-proposed (there is no 1->0).")
+    else:
+        feature.notes.append(
+            f"Needs {2 * len(missing)} pool rows for {len(missing)} "
+            "WRITE_DW commands.")
+    return feature
+
+
 def column_value(rows, spec):
     combined = rows[spec.row] | rows[spec.row + 1]
     data = (combined >> spec.data_bit) & 1
@@ -336,8 +508,19 @@ def column_value(rows, spec):
 
 
 def column_feature(snapshot, name, fields):
-    """Physical copies determine completion, never volatile option/IFF writes."""
-    pending, notes, problems, summaries = [], [], [], []
+    """Physical copies determine completion, never volatile option/IFF writes.
+
+    task-172 (173 HIT-2): per-field un-burnability is GRANULAR. Only the
+    three field-level findings (primary/redundant mismatch, undo already
+    set, burn bit already set) move to `column_refused` — the field cannot
+    burn while its siblings still can. Card-wide states (the subrevision
+    guards, a missing readout, an IFF conflict, a physical/live mismatch)
+    stay bundle-level `problems`: the whole feature fails closed.
+
+    The row remapper is also refused when the ECC undo bit is set (rows 6/7
+    bit 29: the fuses keep ECC off) or ECC is not on. It cannot be undone and
+    was reported to break driver-forced ECC on such a card."""
+    pending, notes, problems, summaries, refused = [], [], [], [], []
     if name == "ecc":
         subrevision = snapshot.registers.get("subrevision")
         if type(subrevision) is not int or not 0 <= subrevision <= 15:
@@ -359,44 +542,99 @@ def column_feature(snapshot, name, fields):
         relevant = (1 << spec.data_bit) | (0 if spec.undo_bit is None else 1 << spec.undo_bit)
         copies = [snapshot.rows[spec.row + c] & relevant for c in (0, 1)]
         if copies[0] != copies[1]:
-            problems.append(f"{spec.name}: primary/redundant mismatch; possible partial burn, no retry")
+            # task-172: field-level refusal (173 HIT-2) — un-burnable,
+            # siblings unaffected; the sheet already renders this row's
+            # mismatch segment, so NO extra summary segment here.
+            refused.append((spec.name, "primary/redundant mismatch — "
+                                       "possible partial burn, no retry"))
             summaries.append(f"{spec.name}: mismatched copies")
+            notes.append(f"{COLUMN_PLAIN.get(spec.name, spec.name)}: not "
+                         "burnable — the primary and redundant copies "
+                         "disagree, no retry.")
             continue
         if not iff_register_matches(state, spec.address, spec.target, 1):
             problems.append(f"Existing IFF conflicts with native target for {spec.name}")
         if physical == spec.target:
             summaries.append(f"{spec.name}: already at native target (skipped)")
             if live != physical:
-                notes.append(f"{spec.name}: physical target is present but live option differs; "
+                # task-161: plain field name (COLUMN_PLAIN) — notes render
+                # verbatim, so the raw OPT_* name must not surface here.
+                notes.append(f"{COLUMN_PLAIN.get(spec.name, spec.name)}: physical target "
+                             "is present but live option differs; "
                              "power-cycle/replay must be checked, never reburn these copies.")
             continue
         if live != physical:
             problems.append(f"Physical/live mismatch for {spec.name}")
         if spec.target == 1 and spec.undo_bit is not None and copies[0] & (1 << spec.undo_bit):
-            problems.append(f"{spec.name}: undo is already set; ordinary writes cannot enable it")
+            refused.append((spec.name, "undo is already set, ordinary "
+                                       "writes cannot enable it"))
+            summaries.append(f"{spec.name}: refused — undo is already set, "
+                             "ordinary writes cannot enable it")
+            # task-171: plain field name (COLUMN_PLAIN) — notes render
+            # verbatim, so the raw OPT_* name must not surface here.
+            notes.append(f"{COLUMN_PLAIN.get(spec.name, spec.name)}: not "
+                         "burnable — its undo is already set, ordinary "
+                         "writes cannot enable it.")
             continue
         for copy in (0, 1):
             row = spec.row + copy
             before = snapshot.rows[row]
             if before & (1 << spec.burn_bit):
-                problems.append(f"{spec.name}: burn bit already set without requested effect")
+                # 173 HIT-2: the copies agree on the relevant mask, so this
+                # refusal describes the FIELD — append it once, not per copy.
+                if copy == 0:
+                    refused.append((spec.name, "already written without the "
+                                               "requested effect, no retry"))
+                    summaries.append(f"{spec.name}: refused — already "
+                                     "written without the requested "
+                                     "effect, no retry")
+                    notes.append(f"{COLUMN_PLAIN.get(spec.name, spec.name)}: "
+                                 "not burnable — already written without "
+                                 "the requested effect, no retry.")
                 continue
             pending.append(ColumnRecord(row, spec.burn_bit, before,
                                         before | (1 << spec.burn_bit), spec.name))
         summaries.append(f"{spec.name}: {physical} -> {spec.target}, two copies")
+    if name == "ecc" and any(r.name == "OPT_ROW_REMAPPER_EN" for r in pending):
+        locked = bool(snapshot.rows[6] & (1 << 29)) or bool(snapshot.rows[7] & (1 << 29))
+        ecc_ready = (bool(snapshot.rows[6] & (1 << 28)) and bool(snapshot.rows[7] & (1 << 28))) or any(r.name == "OPT_ECC_EN" for r in pending)
+        if locked:
+            why = ("error correction is permanently switched off in this card's fuses, "
+                   "and burning this could stop drivers from forcing it on")
+        elif not ecc_ready:
+            why = "error correction has to be on first"
+        if locked or not ecc_ready:
+            pending = [r for r in pending if r.name != "OPT_ROW_REMAPPER_EN"]
+            refused.append(("OPT_ROW_REMAPPER_EN", why))
+            summaries = [s for s in summaries if not s.startswith("OPT_ROW_REMAPPER_EN: ")]
+            summaries.append(f"OPT_ROW_REMAPPER_EN: refused — {why}")
+            notes.append(f"{COLUMN_PLAIN['OPT_ROW_REMAPPER_EN']}: not burnable — {why}.")
     if name == "ecc":
+        # task-172 (173 HIT-5): the note claiming all three switches are
+        # set may only print when ECC_EN itself burns or is already at
+        # target; when the planner refused it, the honest note says so.
+        # (Plain words only — notes render verbatim, OLD150 OPT_ rule.)
+        ecc_refused = any(n == "OPT_ECC_EN" for n, _ in refused)
+        remap_refused = any(n == "OPT_ROW_REMAPPER_EN" for n, _ in refused)
         notes.extend([
-            "Ordinary column OTP: consumes no FF/IFF append slots; no legacy poison or ECC-undo writes.",
-            "ECC data and row remapping are set; post-ECO poison consumes SM_TTU's one-time undo.",
-            "No separate ECC-defect mask is known; prior testing does not establish every ECC domain's health.",
-            "Requires compatible firmware/InfoROM and saved ECC policy; native initialization and containment need verification.",
-            "Column programming and cold-boot enables verified on c2; correction/containment still need functional validation.",
+            "Normal one-time memory columns: no record slots are used, and no old-style bad-row or error-correction-undo records are written.",
+            # task-161: 152 HIT-5..7 restores — 151-blessed PLAIN150 wording,
+            # byte for byte (notes render verbatim from here on).
+            ("Error correction cannot be changed on this card, so bad-row repair stays off; the newer (post-ECO) bad-row marking scheme spends the one and only undo bit of the SM_TTU unit."
+             if remap_refused else
+             "Bad-row repair is enabled; the newer (post-ECO) bad-row marking scheme spends the one and only undo bit of the SM_TTU unit; error correction cannot be enabled on this card."
+             if ecc_refused else
+             "Error-correction and bad-row repair are enabled; the newer (post-ECO) bad-row marking scheme spends the one and only undo bit of the SM_TTU unit."),
+            "There is no known list of memory areas already faulty at the factory; earlier testing hasn't proven every area is healthy.",
+            "Needs firmware and the card's own stored settings (InfoROM) that support it; how the card starts up and handles errors on its own isn't verified yet.",
+            "The column writes were verified to take effect after a full power-off (cold) restart on the c2 trial (2026-11-15); actual error correction and containment still need functional testing.",
         ])
     if snapshot.registers.get("_offline_ecc_unknown") or snapshot.registers.get("_offline_native_unknown"):
         notes.append("Offline option readouts inferred from the array; fresh live capture is required to program.")
     return Feature(name, {}, "; ".join(summaries),
                    "Existing floorsweep/repair fields are preserved",
-                   blocked="; ".join(problems), notes=notes, column_records=pending)
+                   blocked="; ".join(problems), notes=notes,
+                   column_records=pending, column_refused=refused)
 
 
 def ecc_feature(snapshot):
@@ -523,7 +761,20 @@ class Feature:
     notes: list[str] = field(default_factory=list)
     iff_targets: dict[int, int] = field(default_factory=dict)
     column_records: list[ColumnRecord] = field(default_factory=list)
+    # task-172 (171 G2 / 173 HIT-2): per-field refusals that do NOT block
+    # the whole bundle — entries (spec.name, reason). A field listed here
+    # is un-burnable on this card while its sibling fields stay burnable.
+    column_refused: list = field(default_factory=list)
     iff_patches: list[IffPatch] = field(default_factory=list)
+    # task-220 (owner: "why are some listed as per-die value when its not
+    # for example devid is not a per-die value is the same for all a100"):
+    # True ONLY when this feature's burn target is COMPUTED FROM THIS CARD'S
+    # OWN defect readouts (so it differs card-to-card). Fixed-constant targets
+    # (devid 0x20B5 on every A100, ecc/opengl/vgx enable bits, ss_override
+    # tuple, p2p retarget, sm_speed rate=0) stay False — the picker's
+    # PER-DIE VALUES tag keys on this, never on the prose `defects` string
+    # (which every feature carries a description for).
+    per_die: bool = False
 
 
 def p2p_feature(snapshot):
@@ -535,9 +786,10 @@ def p2p_feature(snapshot):
         return snapshot.live_iff_start <= cmd.row and cmd.row + len(cmd.words) - 1 <= snapshot.live_iff_last
     feature = Feature("p2p", {}, "Retarget trap-13 ACTION to NV_P2P_PRIV_LEVEL_MASK=0xffffffff",
                       "No floorsweep or column bits changed", notes=[
-                          "Reworks two existing IFF rows; consumes no append slots.",
-                          "Removes trap-13 FORCE_ERROR_RETURN; preserves its MATCH, MASK and MATCH_CFG writes.",
-                          "Header is programmed before data; interrupted/unknown recipes are refused.",
+                          "Reuses two of the card's boot-instruction rows; no new slots used.",
+                          "Added to your burn plan only if you tick it. It has not been proven on a real card yet, and it cannot be undone.",
+                          "Drops the trap-13 'force error return' boot instruction and keeps its MATCH, MASK and MATCH_CFG setup writes intact.",
+                          "Each record's header is written before its contents; anything interrupted or unrecognized is refused.",
                           "Boot replay and functional peer access require hardware validation."])
     if (not source and len(existing) == 1 and in_live_window(existing[0]) and
             existing[0].words == (P2P_HEADER, 0xFFFFFFFF)):
@@ -593,15 +845,28 @@ def inventory(snapshot):
     sm_defects = (f"GPCs: {bits(defects['gpc'])}; PES bits: {bits(defects['pes'])}; " +
                   "; ".join(f"GPC{i} TPCs: {bits(defects[f'tpc{i}'])}"
                             for i in range(8) if defects[f"tpc{i}"]) )
-    released = "; ".join(f"GPC{i} TPCs: {bits(current[f'reconfig{i}'] & ~sms[f'reconfig{i}'])}"
-                         for i in range(8) if current[f"reconfig{i}"] & ~sms[f"reconfig{i}"])
+    # task-161: keep the released list as (gpc-index, tpc-bits) pairs so the
+    # note can render in the 151-blessed plain dynamic form (152 HIT-1
+    # restore) instead of the raw 'RECONFIG restrictions to clear: GPC3 TPCs:
+    # 0; ...' planner string — notes render VERBATIM from the payload now.
+    released = [(i, bits(current[f"reconfig{i}"] & ~sms[f"reconfig{i}"]))
+                for i in range(8) if current[f"reconfig{i}"] & ~sms[f"reconfig{i}"]]
     sm_feature = Feature("sms", sms,
                          f"FF topology {sm_count(current)} -> {sm_count(sms)} SMs (includes RECONFIG)",
-                         sm_defects, blocked=repair_reason, notes=[
-                             f"Recoverable whole GPCs: {bits(current['gpc'] & ~bad_gpcs)}.",
-                             f"RECONFIG restrictions to clear: {released or 'none'}.",
-                             "Counts use FF DISABLE and RECONFIG; runtime overrides can already expose more SMs.",
-                             "GPCs containing defective PES units remain disabled."])
+                         sm_defects, blocked=repair_reason, per_die=True, notes=[
+                             # task-161: 'GPCs' -> 'core-groups' (OLD150 GPC
+                             # rule); the recoverable bit list is unchanged.
+                             f"Recoverable whole core-groups: {bits(current['gpc'] & ~bad_gpcs)}.",
+                             # gui.py plain150() rc-branch wording, byte for
+                             # byte; the mock face's empty list renders the
+                             # 'none' variant (152's blind-spot case).
+                             ("Extra fuse locks still to release: none." if not released else
+                              "Extra fuse locks still to release: " +
+                              "; ".join(f"core-group {i} keeps core-pair (TPC) {b} switched off"
+                                        for i, b in released) +
+                              " (2 cores per core-pair)."),
+                             "Counts come from the card's built-in off-switches and reconfiguration fuses; through runtime overrides the card can already show more cores.",
+                             "Core groups that contain factory-defective processing units stay switched off."])
     if snapshot.registers.get("_offline_repair_unknown"):
         sm_feature.notes.append("Legacy offline archive lacks repair readouts; preview assumes no "
                                 "DISABLE_EXTEND repairs. A fresh live capture is required for programming.")
@@ -620,21 +885,22 @@ def inventory(snapshot):
                           f"{12 - old_fbp.bit_count()} -> {12 - bad_fbp.bit_count()} available FBPs",
                           f"FBP: {bits(defects['fbp'])}; FBPA: {bits(defects['fbpa'])}; "
                           f"FBIO: {bits(defects['fbio'])}; ROP/L2: {bits(defects['rop'])}",
-                          notes=[f"Recoverable FBPs: {bits(old_fbp & ~bad_fbp)}.",
-                                 "Partition unlock only; usable GiB depends on populated HBM, geometry and memory tests."])
+                          per_die=True, notes=[f"Recoverable FBPs: {bits(old_fbp & ~bad_fbp)}.",
+                                 "Only the partition switch changes; how many GB you can actually use depends on which memory (HBM) is fitted, the memory geometry, and passing the memory tests."])
     nv_target = defects["nvlink"] | snapshot.registers["nvlink_cp"]
     nv_feature = Feature("nvlink", {"nvlink": nv_target},
                          f"{3 - (get_field(blocks, FIELDS['nvlink']) | snapshot.registers['nvlink_cp']).bit_count()}"
                          f" -> {3 - nv_target.bit_count()} available groups",
                          f"groups: {bits(defects['nvlink'])}; CP-disabled groups: {bits(snapshot.registers['nvlink_cp'])}",
-                         notes=["Working NVLink also requires board/bridge and firmware setup."])
+                         per_die=True, notes=["Working NVLink also requires board/bridge and firmware setup."])
 
     gen3 = snapshot.registers["gen3"]
     require(((blocks.get((2, 39), 0) >> GEN3_BIT) & 1) == gen3,
             "Confirmed Gen3 mapping contradicts the live readout")
     pcie_targets = {"gen3": 0, "gen4": 0, "boot_gen23": 0, "boot_gen3": 0}
-    pcie_notes = ["Gen3 mapping: chain 2 block 39 payload bit 9 (chain position 633); user-confirmed working.",
-                  "Clears speed restrictions; does not repair lanes, add PCB capacitors or train the link."]
+    pcie_notes = ["The Gen3 switch sits at fuse-array position chain 2 / block 39, bit 9 (overall position 633) — a user has confirmed this works.",
+                  # task-161: 152 HIT-2 restore — 151-blessed PLAIN150 wording.
+                  "Removes speed limits; it does not repair the link lanes, add PCB capacitors, or renegotiate (train) the link."]
     pcie_feature = Feature("pcie", pcie_targets,
                            f"Gen3 restriction={gen3}, Gen4 restriction={get_field(blocks, FIELDS['gen4'])}, "
                            f"boot restrictions={get_field(blocks, FIELDS['boot_gen23'])}/{get_field(blocks, FIELDS['boot_gen3'])}",
@@ -644,7 +910,10 @@ def inventory(snapshot):
                            f"DEVIDA={get_field(blocks, FIELDS['devida']):04x}, "
                            f"DEVIDB={get_field(blocks, FIELDS['devidb']):04x} -> both 20b5",
                            "Identity change; no defect masks are changed",
-                           notes=["Sets both FF identities to A100 PCIe 80GB (10de:20b5), regardless of DEVID_SEL.",
+                           # task-161: 'FF identities' -> 'fuse identities'
+                           # (OLD150 bare-FF rule); identity value and the
+                           # DEVID_SEL condition kept exactly.
+                           notes=["Sets both fuse identities to A100 PCIe 80GB (10de:20b5), regardless of DEVID_SEL.",
                                   "Does not flash VBIOS, change HBM geometry or establish firmware compatibility."])
     speed_feature = column_feature(snapshot, "sm_speed", (DP_COLUMN,))
     speed_feature.targets = {"speed_select": 0}
@@ -658,7 +927,10 @@ def inventory(snapshot):
         speed_feature.blocked += "; Native speed FF/live mismatch"
     # Native FF defaults load before IFF. A later ordinary option write can
     # defeat them even when the present live readouts still match the array.
-    # Historical SS0/SS1 override writes are deliberately outside this check.
+    # SS0/SS1 override writes are a separate proposal (ss_override),
+    # deliberately outside this check. (177 §G5 — the exclusion is now
+    # load-bearing for coexistence: the two mechanisms are independent
+    # and both may be selected.)
     rate_targets = {address: (0, 7) for address in SPEED_REGISTERS.values()}
     rate_state = iff_register_state(snapshot.iff_commands, rate_targets,
                                     dict.fromkeys(rate_targets, 0))
@@ -669,15 +941,17 @@ def inventory(snapshot):
     speed_feature.blocked = speed_feature.blocked.lstrip("; ")
     speed_feature.summary = f"24-bit native rate selectors {packed:#08x} -> 0; " + speed_feature.summary
     speed_feature.notes.extend([
-        "Clears C2/O78 and O79[7:0], preserving O79[15:8]; FP64 uses rows 6/7 bit 27 undo.",
-        "The eight-selector group is inferred from saved readouts; individual selector order is unresolved.",
-        "Existing SS0/SS1 IFF writes are preserved and ignored for native completion detection."])
+        # task-161: 152 HIT-3/HIT-4 restores — 151-blessed PLAIN150 wording,
+        # byte for byte (C2/O78, O79[15:8], rows 6/7 bit 27 all kept).
+        "Clears the speed fields in C2/O78 and the lower half of O79, leaving O79[15:8] alone; the double-precision (FP64) restore uses rows 6/7 bit 27's undo bit.",
+        "The console works the eight speed switches out from the card's stored readings; their exact order isn't certain.",
+        "Boot-instruction records already burned (SS0/SS1) are left untouched and don't count toward proving the speed unlock finished."])
     extra_features = []
     for feature_name, key, count, unit, note in (
         ("mig", "sys_pipe", 8, "system pipes",
-         "Releases hardware pipes; MIG mode/profiles still need compatible driver/firmware setup."),
+         "Unlocks the hardware paths; running multi-instance (MIG) partitions still needs driver/firmware that supports it."),
         ("nvdec", "nvdec", 5, "video decoders",
-         "Releases decoder engines; working decode still needs firmware and userspace video support."),
+         "Unlocks the video decoders; video still needs the right firmware and PC-side video software."),
         ("nvjpg", "nvjpg", 1, "JPEG engines",
          "Releases the dedicated JPEG decoder; application/library support is still required."),
         ("ofa", "ofa", 1, "optical-flow engines",
@@ -689,22 +963,33 @@ def inventory(snapshot):
         f = Feature(feature_name, {key: target},
                     f"{count - current_mask.bit_count()} -> {count - target.bit_count()} available {unit}",
                     f"physical defects: {bits(defects[key])}; CP-disabled: {bits(cp)}",
-                    notes=[f"Recoverable: {bits(get_field(blocks, FIELDS[key]) & ~target)}.",
-                           f"Inferred TOP_FS mapping: chain 1 bits {FIELDS[key].start}"
-                           + (f"..{FIELDS[key].start + FIELDS[key].width - 1}" if FIELDS[key].width > 1 else "")
-                           + "; saved-readout/layout checks passed, hardware unlock unverified.", note])
+                    per_die=True, notes=[f"Recoverable: {bits(get_field(blocks, FIELDS[key]) & ~target)}.",
+                           f"Location worked out from the card's stored readings (first chain, bits {FIELDS[key].start}"
+                           + (f"-{FIELDS[key].start + FIELDS[key].width - 1}" if FIELDS[key].width > 1 else "")
+                           + "): checks against saved data passed, but a real unlock has never been verified on hardware.", note])
         if snapshot.registers.get("_offline_cp_unknown", 0) & (1 << list(CP_REGISTERS).index(key)):
             f.notes.append("Legacy offline archive lacks this CP readout; preview assumes zero. "
                            "A fresh live capture is required for programming.")
         extra_features.append(f)
     specs = dict(FIELDS)
     specs["gen3"] = FuseField("gen3", 2, 39 * 16 + GEN3_BIT, 1, 0x820250)
+    # task 182 (177 §4 devid prerequisite note, resolves 170 finding 1):
+    # when the SS0/SS1 tuple is ABSENT and propable, the devid sheet
+    # carries the flash prerequisite. The inventory is selection-free, so
+    # the condition is the tuple's absence, not the selection — the note
+    # stays true as advice either way ("before flashing").
+    ss_feature = ss_override_feature(snapshot)
+    if ss_feature.iff_targets and not ss_feature.blocked:
+        devid_feature.notes.append(
+            "An A100 VBIOS will not run compute unless the speed override "
+            "is burned too (ALLSPARK:462-465) — turn on \"Compute override "
+            "(permanent)\" before flashing.")
     return {f.name: f for f in (sm_feature, mem_feature, nv_feature, pcie_feature,
                                 devid_feature, speed_feature, *extra_features,
                                 ecc_feature(snapshot),
                                 column_feature(snapshot, "opengl", (OPENGL_COLUMN,)),
                                 column_feature(snapshot, "vgx", (VGX_COLUMN,)),
-                                p2p_feature(snapshot))}, specs
+                                p2p_feature(snapshot), ss_feature)}, specs
 
 
 @dataclass(frozen=True)
@@ -805,6 +1090,7 @@ def make_plan(snapshot, selected):
     targets = {}
     iff_targets = {}
     column_records = []
+    column_refused = []
     iff_patches = []
     for name in FEATURES:
         if name not in selected:
@@ -813,11 +1099,12 @@ def make_plan(snapshot, selected):
         require(not feature.blocked, feature.blocked)
         iff_targets.update(feature.iff_targets)
         column_records.extend(feature.column_records)
+        column_refused.extend(getattr(feature, "column_refused", ()))
         iff_patches.extend(feature.iff_patches)
         for key, value in feature.targets.items():
             targets[key] = value
             put_field(after, specs[key], value)
-    changes = [(key, value) for key, value in sorted(after.items()) if value != before.get(key, 0)]
+    changes = [(key, value) for key, value in sorted(after.items(), key=lambda item: burn_rank(*item[0])) if value != before.get(key, 0)]
     free = snapshot.free_rows
     cost = len(changes) + 2 * len(iff_targets)
     require(cost <= len(free), f"Need {cost} pool rows but only {len(free)} append slots remain")
@@ -843,7 +1130,16 @@ def make_plan(snapshot, selected):
         image[rec.row] = rec.after
     column_records = rebased_columns
     if column_records:
-        require(all(column_value(image, spec) == spec.target for spec in column_specs(selected)),
+        # task-172 (171 G2): the completion check still covers EVERY
+        # burnable or already-at-target field — it can only ever demand
+        # what the planner itself deemed physically possible. Fields the
+        # planner refused (their undo/spend makes the target unreachable
+        # by any ordinary write) are excluded here, mirroring the exact
+        # refusals column_feature recorded; no guard is weakened.
+        refused_names = {n for n, _ in column_refused}
+        require(all(column_value(image, spec) == spec.target
+                    for spec in column_specs(selected)
+                    if spec.name not in refused_names),
                 "Planned column image does not establish the selected native targets")
     original_iff = snapshot.rows.copy()
     for rec in iff_patches:
@@ -890,9 +1186,15 @@ def make_plan(snapshot, selected):
             cp = snapshot.registers[name + "_cp"]
             require(targets[name] & cp == cp, f"Plan would enable CP-disabled {name}")
     effective_gen3 = None if "gen3" not in targets else specs["gen3"].start % 16
-    return Plan(snapshot.bdf, snapshot.boot_id, digest_rows(snapshot.rows),
+    plan = Plan(snapshot.bdf, snapshot.boot_id, digest_rows(snapshot.rows),
                 [x for x in FEATURES if x in selected], targets, records, len(free), effective_gen3,
                 iff_records, iff_start, column_records, iff_patches)
+    # task-172: carry the per-field refusals so show_plan/report text can
+    # state exactly which native switches did NOT burn. Deliberately an
+    # attached attribute, not a dataclass field: asdict(plan) — the wire
+    # payload — stays byte-identical for plans without refusals.
+    plan.column_refused = column_refused
+    return plan
 
 
 def has_changes(snapshot, feature, specs):
@@ -947,7 +1249,24 @@ def select_features(snapshot, features, specs, reader=input):
 def show_plan(plan, output=print):
     output("\nSelected: " + ", ".join(FEATURE_NAMES[x] for x in plan.features))
     if "ecc" in plan.features:
-        output("Native column targets: ECC_EN=1, ROW_REMAPPER_EN=1, SM_TTU_EN=0 (post-ECO poison).")
+        # task-172 (171 step 4 / 173 HIT-1): derive the claim from what the
+        # plan ACTUALLY carries — never a blanket "ECC_EN=1" when the
+        # planner refused that field on this card.
+        burned = {r.name for r in plan.column_records}
+        refused_map = dict(getattr(plan, "column_refused", ()) or ())
+        parts = []
+        for spec in COLUMN_FIELDS:
+            short = spec.name.removeprefix("OPT_").removesuffix("_CONTROL")
+            if spec.name in refused_map:
+                parts.append(f"{short} refused — {refused_map[spec.name]}")
+            elif spec.name in burned:
+                parts.append(f"{short}={spec.target}")
+            else:
+                parts.append(f"{short} already at native target")
+        line = "Native column targets: " + ", ".join(parts)
+        if burned >= {s.name for s in COLUMN_FIELDS}:
+            line += " (post-ECO poison)"
+        output(line + ".")
         output("Irreversible physical additions; ECC undo remains untouched, poison undo is consumed. "
                "Legacy GLOBAL_POISON_DIS is untouched. Native boot operation still requires verification.")
     for rec in plan.column_records:
@@ -1097,7 +1416,16 @@ def capture(bar, journal=None, label="initial"):
             stage = "restore_physical_mode"
         stage = "capture_consistency"
         require(before == after, "Options/controller changed during capture")
-        require(passes[0] == passes[1], "Physical fuse read passes disagree")
+        if passes[0] != passes[1]:
+            d = [(i, passes[0][i], passes[1][i])
+                 for i in range(len(passes[0])) if passes[0][i] != passes[1][i]]
+            detail = "; ".join(f"row {i}: {a:08X} vs {b:08X}"
+                               for i, a, b in d[:8])
+            require(False, f"Physical fuse read passes disagree — {len(d)} "
+                    f"row(s) flip between the two read passes ({detail}"
+                    f"{' ...' if len(d) > 8 else ''}) — the unlock frame is "
+                    "unstable: re-hunt the goldilocks window (and reseat "
+                    "power/riser if it persists) before burning")
         require(bar.boot_id() == boot_id, "Host boot changed during capture")
         result = Snapshot(bar.bdf, passes[0], before, boot_id, bar.pci_device,
                           datetime.now(timezone.utc).isoformat())
@@ -1192,6 +1520,11 @@ def prepare_pci_memory(device, pci_device, journal=None):
                         f"BAR{index} has no Linux allocation; refusing to enable decoding")
                 index += 1
                 continue
+            if resource_flags & 0x100:
+                # An I/O port BAR (a card with the A100 ID has one). Only
+                # memory decoding is ever enabled here, so it stays untouched.
+                index += 1
+                continue
             bar_type = (low >> 1) & 3
             require(resource_flags & 0x200 and not low & 1 and bar_type in (0, 2),
                     f"BAR{index} is not a supported memory BAR")
@@ -1280,9 +1613,22 @@ class LinuxBar:
         try:
             self.lock_fd = os.open(f"/tmp/ga100-ff-{self.bdf}.lock",
                                    os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-            fcntl.flock(self.lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            # task 226 F3: the flock is deliberately LOCK_NB (a burn must
+            # never queue behind a stale holder), but a bare
+            # BlockingIOError [Errno 11] escaping through the API's generic
+            # handler rendered raw errno in the plan face. Translate it at
+            # the source into the planner's own Refusal vocabulary — every
+            # caller already renders Refusals as human-readable reasons.
+            try:
+                fcntl.flock(self.lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise Refusal(
+                    "the card is locked by another fuse operation "
+                    "(a dump, hunt or burn holds it right now) — wait for "
+                    "it to finish, then try again")
             self.check_identity()
             self.enabled_here = bool(prepare_pci_memory(self.device, self.pci_device, journal))
+            check_open()
             self.fd = os.open(self.device / "resource0", os.O_RDWR | os.O_SYNC)
             self.mm = mmap.mmap(self.fd, 0x826000, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE)
             require((checked_read(self, 0) >> 20) & 0x1FF == 0x170, "PMC_BOOT_0 is not GA100")

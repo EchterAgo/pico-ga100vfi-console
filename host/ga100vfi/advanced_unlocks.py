@@ -2,7 +2,7 @@
 
 Single source for the Glitch & Burn tab's Advanced unlocks card. The records
 below are decoded from signed burn plans that were actually executed and
-confirmed working (plan provenance and decode reasoning: evidence/30). Each
+confirmed working (plan provenance and decode reasoning: rev-30). Each
 item carries a TEST badge with its test scope: EXTERNAL = proven on cards
 outside the current fleet, INTERNAL = confirmed on our own cards. Field
 mapping confidence is separate: VERIFIED = mapping documented in the repo's
@@ -16,7 +16,7 @@ opt-in console option only.
 
 These burns are IRREVERSIBLE OTP writes. The console RECOMPUTES every
 chain-1 compute-unlock word from the SHOWN card's own defect readouts
-(evidence/40 §3); only fields whose readout is missing from the loaded
+(rev-40 §3); only fields whose readout is missing from the loaded
 dump carry the card's own current word bits, and the console labels each
 one. The values below are the TESTED cards' words — shown as the
 reference recipe (steps where the value is known to vary per die carry an
@@ -25,7 +25,7 @@ burning.
 
 Not every step of the tested plans is an unlock: they also burn chain-2
 blocks 37/38 data 0x416A = DEVID 0x20B5 "A100" (stock 0x4184 = 0x20C2
-"170HX", data>>1 per evidence/25; stock value evidence/116, /119) — the
+"170HX", data>>1 per rev-25; stock value rev-116, /119) — the
 DEVID rewrite is part of the conversion but is not an unlock, so it is
 deliberately not an item here.
 """
@@ -72,7 +72,7 @@ _COMPUTE_FF = [
     _ff(1, 5, 0x8007, "OPT_FBIO_DISABLE (bits 83-95)", "VERIFIED",
         "memory subpartitions re-enabled (170hx-ray-schema field catalog)"),
     _ff(1, 6, 0x0601, "FBIO+FBPA merged (bits 96-111)", "VERIFIED",
-        "one merged record: last-wins is per block (evidence/46 trap two)"),
+        "one merged record: last-wins is per block (rev-46 trap two)"),
     _ff(1, 7, 0x0180, "OPT_FBPA_DISABLE (bits 112-127)", "VERIFIED"),
     _ff(1, 8, 0x0006, "FBPA bits + OPT_GPC_DISABLE (bits 128-143)", "VERIFIED",
         "GPC mask = data>>3; per-die defect value", other_data=0x0016),
@@ -88,7 +88,7 @@ _COMPUTE_FF = [
     _ff(1, 16, 0x0000, "OPT_PES_DISABLE (bits 256-271)", "VERIFIED",
         "per-die", other_data=0x0001),
     _ff(1, 19, 0x4200, "OPT_FBP_DISABLE + OPT_ROP_L2_DISABLE (bits 304-319)",
-        "VERIFIED", "FBP mask = data>>3 (evidence/46, /53)"),
+        "VERIFIED", "FBP mask = data>>3 (rev-46, /53)"),
     _ff(1, 20, 0x1800, "OPT_ROP_L2_DISABLE (bits 320-335)", "VERIFIED"),
     _ff(1, 23, 0x0000, "OPT_NVLINK_DISABLE + OPT_SYS_PIPE_DISABLE", "VERIFIED",
         "per-die", other_data=0x0800),
@@ -110,7 +110,7 @@ _COMPUTE_FF = [
 # record in 222-487 on either tested card: both plan POST images, GPU1's
 # post-burn dump (sn-SERIAL-C/20261124-112031) and both pre-burn
 # Nov-18 dumps agree. The golden recipe therefore has no chain-0 steps;
-# host/tests/test_chain0_golden.py locks this in. History: evidence/44.
+# host/tests/test_chain0_golden.py locks this in. History: rev-44.
 
 # GEN4 RESTORED 2026-11-25 (operator ruling, correcting an earlier one the
 # same day): chain-2 blocks 39/47/49 ARE required for Gen4 — GPU1 and GPU2
@@ -118,7 +118,7 @@ _COMPUTE_FF = [
 # alone does not do it). They are common to BOTH signed recipes (factory
 # 0x0782/0x0059/0x00E4 -> burned 0x0582/0x0051/0x0024 at rows 327-329 /
 # 344-346, verified landed in GPU1's post-burn dump), so they are part of
-# the golden recipe. History: evidence/46, evidence/54.
+# the golden recipe. History: rev-46, rev-54.
 
 ADVANCED_UNLOCKS: list[dict] = [
     {
@@ -133,17 +133,17 @@ ADVANCED_UNLOCKS: list[dict] = [
                   "enough). Block 47 bit 3 = PCIE_MAGIC_BITS_D bit 25 "
                   "GEN4_SPEED_DISABLE — the one mapping the CMPGlitch "
                   "pass-3 derivation confirmed (0x0059→0x0051, "
-                  "evidence/54 §3). Blocks 39 and 49 carry the "
+                  "rev-54 §3). Blocks 39 and 49 carry the "
                   "Gen3/boot-policy bits whose exact positions are still "
-                  "ambiguous (evidence/46): burned identically on both "
+                  "ambiguous (rev-46): burned identically on both "
                   "tested cards — part of the tested recipe."),
         "steps": [
             _ff(2, 39, 0x0582, "OPT_DISABLE_GEN3_SPEED", "UNVERIFIED",
-                "bit 1 or 9 still ambiguous (evidence/46); data 0x0582 "
+                "bit 1 or 9 still ambiguous (rev-46); data 0x0582 "
                 "sets bit 1"),
             _ff(2, 47, 0x0051, "PCIE_MAGIC_BITS_D GEN4_SPEED_DISABLE "
                 "(block 47 bit 3 = MAGIC_D bit 25)", "VERIFIED",
-                "matches the pass-3 cleared value 0x0051 (evidence/54)"),
+                "matches the pass-3 cleared value 0x0051 (rev-54)"),
             _ff(2, 49, 0x0024, "OPT_PCIE_BOOT_GEN23/GEN3 boot policy "
                 "(block 49 bits 6/7)", "UNVERIFIED",
                 "data 0x0024 sets bits 2/5, not 6/7 — bit-level mapping "

@@ -6,12 +6,15 @@ import os
 import struct
 import time
 
+from .barwindow import check_open
+
 DEFAULT_BDF = "0000:1a:00.0"
 DEFAULT_SIZE = 16 << 20  # 16 MiB, the GA100 BAR0 window
 
 
-def _resource0_start(bdf: str) -> int:
-    path = f"/sys/bus/pci/devices/{bdf}/resource"
+def _resource0_start(bdf: str,
+                     sysfs_root: str = "/sys/bus/pci/devices") -> int:
+    path = f"{sysfs_root}/{bdf}/resource"
     try:
         with open(path) as f:
             return int(f.readline().split()[0], 16)
@@ -19,17 +22,40 @@ def _resource0_start(bdf: str) -> int:
         raise FileNotFoundError(f"PCI device {bdf} not found ({path})") from e
 
 
+def _other_bar_words(bdf: str, sysfs_root: str) -> list[tuple[int, int]]:
+    """(config offset, value) for the memory BARs after BAR0, as Linux
+    assigned them. Empty when BAR0 sits above 4 GiB: such a host translates
+    PCI addresses, so the resource table does not hold the bus address."""
+    with open(f"{sysfs_root}/{bdf}/resource") as f:
+        res = [tuple(int(x, 16) for x in line.split()[:3])
+               for line in f.read().splitlines()[:6]]
+    if not res or res[0][0] > 0xFFFFFFFF:
+        return []
+    words = []
+    for i, (start, _end, flags) in enumerate(res):
+        if i == 0 or not start or not flags & 0x200:
+            continue
+        words.append((0x10 + 4 * i, (start & 0xFFFFFFF0) | (flags & 0xF)))
+        if flags & 0x4 and i < 5:                    # 64-bit: upper half
+            words.append((0x14 + 4 * i, start >> 32))
+    return words
+
+
 def restore(bdf: str = DEFAULT_BDF, wait_s: float = 0.25,
-            settle_s: float = 0.15) -> bool:
-    """Wait for PCIe link after PEX_RST, reprogram BAR0, and enable mem decode.
+            settle_s: float = 0.15,
+            sysfs_root: str = "/sys/bus/pci/devices") -> bool:
+    """Wait for PCIe link after PEX_RST, reprogram the BARs, and enable mem
+    decode. The reset clears every BAR: restoring BAR0 alone keeps register
+    reads working but makes the planner's PCI check refuse the card.
 
     Returns False if the GPU never came back on PCIe config space within wait_s
     (normal on a failed glitch shot; caller should issue the next reset).
     """
     if settle_s > 0:
         time.sleep(min(settle_s, wait_s))
-    start = _resource0_start(bdf)
-    cfg_path = f"/sys/bus/pci/devices/{bdf}/config"
+    start = _resource0_start(bdf, sysfs_root)
+    others = _other_bar_words(bdf, sysfs_root)
+    cfg_path = f"{sysfs_root}/{bdf}/config"
     deadline = time.monotonic() + max(0.0, wait_s - settle_s)
     try:
         fd = os.open(cfg_path, os.O_RDWR)
@@ -49,6 +75,14 @@ def restore(bdf: str = DEFAULT_BDF, wait_s: float = 0.25,
         if (bar0 & 0xFFFFFFF0) != (start & 0xFFFFFFF0):
             os.pwrite(fd, struct.pack("<I", start & 0xFFFFFFFF), 0x10)
         cmd = struct.unpack("<H", os.pread(fd, 2, 0x04))[0]
+        wrong = [(off, val) for off, val in others
+                 if struct.unpack("<I", os.pread(fd, 4, off))[0] != val]
+        if wrong and cmd != 0xFFFF:
+            if cmd & 0x0002:             # never move a BAR that is decoding
+                cmd &= ~0x0002
+                os.pwrite(fd, struct.pack("<H", cmd), 0x04)
+            for off, val in wrong:
+                os.pwrite(fd, struct.pack("<I", val), off)
         if (cmd & 0x0002) == 0:
             os.pwrite(fd, struct.pack("<H", cmd | 0x0002), 0x04)
         return struct.unpack("<I", os.pread(fd, 4, 0x00))[0] != 0xFFFFFFFF
@@ -88,6 +122,7 @@ class Bar0:
     def __init__(self, bdf: str = DEFAULT_BDF, size: int = DEFAULT_SIZE):
         self.bdf = bdf
         self.path = f"/sys/bus/pci/devices/{bdf}/resource0"
+        check_open()
         self.fd = os.open(self.path, os.O_RDWR | os.O_SYNC)
         try:
             self.mm = mmap.mmap(self.fd, size, mmap.MAP_SHARED,
