@@ -7,7 +7,7 @@ it, on to an 80 GB A100. Follow the parts in order.
 2. [Install the console](#2-install-the-console)
 3. [Unlock the card](#3-unlock-the-card)
 4. [Finish the A100 conversion](#4-finish-the-a100-conversion)
-5. [Load the driver](#5-load-the-driver)
+5. [Resize the BAR and load the driver](#5-resize-the-bar-and-load-the-driver)
 6. [Check, benchmark and overclock](#6-check-benchmark-and-overclock)
 7. [If something goes wrong](#7-if-something-goes-wrong)
 
@@ -163,7 +163,7 @@ Check that the number of cores matches your plan. Then press **Save full
 report** and keep a copy on another computer.
 
 **Not converting to an A100?** You are done here. Continue with
-[part 5](#5-load-the-driver).
+[part 5](#5-resize-the-bar-and-load-the-driver).
 
 ---
 
@@ -191,21 +191,48 @@ Do the five parts in order. Each one opens when the one before it is done.
 
 ---
 
-## 5. Load the driver
+## 5. Resize the BAR and load the driver
 
 If the NVIDIA driver is not installed yet, install it now. Then switch to
 **Advanced** at the top of the page and open the **Drivers** tab.
 
-1. If a message says the computer did not give the card its memory window, press
-   **Fix the memory window**. Save your work first, because some computers can
-   freeze while this runs. The console repeats the fix at every startup.
-2. If **Blacklist** says active, press **Remove blacklist**.
-3. Press **Load nvidia**.
+### Resize the BAR (memory window)
 
-![The Drivers tab with a working card](images/guide-drivers.png)
+The BAR is the part of the computer's address space used to reach the card's
+memory. The console calls it the **memory window**. With the A100 VBIOS, the
+card asks for 128 GB at every power-on. Many computers do not have that much
+room. The card then gets no window at all, and the driver cannot use it. The
+card is not damaged.
 
-A smaller window, such as 32 GB, does not reduce the card's memory. All 80 GB
+**Do you need this?** Look at **Memory window (BAR1)** in the Drivers tab. If
+**Address** says *assigned*, skip to [Load the driver](#load-the-driver). If it
+says *missing*, resize it:
+
+![A card without a memory window](images/guide-bar.png)
+
+1. Save your work and close other programs. Some computers can freeze during
+   the next step. If that happens, restart the computer.
+2. If **Driver** shows a name instead of *none*, press **Unload nvidia stack**.
+3. Press **Fix the memory window** and confirm. It can take a minute.
+4. Check that **Address** now says *assigned* and **Startup job** says *on*.
+
+The console picks the largest size that fits, from 64 GB down to 256 MB, and
+fixes every affected card at once. Nothing permanent is written to the card.
+The size is lost at every power-off, so the startup job sets it again each time
+the computer starts. Leave that job on.
+
+A smaller BAR does not reduce the card's memory. With a 32 GB window, all 80 GB
 stay usable.
+
+**If it says no size fits,** open the computer's BIOS settings, turn on
+**Above 4G Decoding** if it is there, and try again.
+
+### Load the driver
+
+1. If **Blacklist** says active, press **Remove blacklist**.
+2. Press **Load nvidia**.
+
+![The Drivers tab with a working card and a 32 GB window](images/guide-drivers.png)
 
 ---
 
@@ -279,7 +306,7 @@ stops within two minutes of applying them, the next startup skips them.
 | The window closed before the burn | Run the hunt again. Your plan is kept |
 | A burn stopped partway | Do not repeat it by hand. The changes already made are listed, and the rest stay in the plan. Open a new window and continue |
 | No picture or driver after burning the A100 ID | Expected until the A100 VBIOS is flashed in step 8 |
-| The card has no memory window | Use **Fix the memory window** in the Drivers tab |
+| `nvidia-smi` finds no card after the A100 VBIOS flash, or the BAR is missing | [Resize the BAR](#resize-the-bar-memory-window) |
 | The computer crashed after an overclock | Do a cold restart. This clears the settings |
 | `nvidia-smi` shows 1512 MHz after a memory overclock | Open a new terminal. Other tools may still show 1512 MHz |
 
@@ -301,4 +328,4 @@ the top of the page. Do not update during a hunt, burn or flash.
 | Cold restart | Turning the power off completely for a minute, then on again |
 | VBIOS | The card's own startup software |
 | ECC | Memory protection that finds and corrects errors |
-| Memory window | The address space the computer reserves to talk to the card's memory |
+| BAR, BAR1, memory window | The address space the computer reserves to reach the card's memory |

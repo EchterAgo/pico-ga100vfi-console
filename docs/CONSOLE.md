@@ -32,7 +32,7 @@ shows how to run it as a [service](USER-GUIDE.md#2-install-the-console).
 |---|---|
 | Fuse Explorer | Fuse scan, core and memory map, saved scans |
 | Glitch & Burn | Hunt settings, master burn plan, burn queue, VBIOS and InfoROM tools |
-| Drivers | Load, unload and blacklist the driver; memory window |
+| Drivers | Load, unload and blacklist the driver; BAR resize (memory window) |
 | GPU Info | All GPUs, live monitor, ECC errors, full report |
 | Overclock | ROM overrides, memory clock unlock, core, power and memory clock |
 | Benchmark | Speed test and history |
@@ -71,6 +71,13 @@ Each has its own remove or turn-off button.
 | ROM overrides | A driver option file and records in `/lib/firmware/nvidia`; the startup image is rebuilt |
 | Apply at every startup | A startup service and the saved settings |
 | Memory clock unlock | The `gpu_unlock` module (DKMS), its firmware, `/usr/local/sbin/ga100-memory-unlock` and `/usr/local/bin/nvidia-smi` |
+
+**BAR resize.** With the A100 VBIOS a card requests a 128 GB BAR1. If the PCI
+bridge has less room, Linux assigns nothing. The console tries 64 GB, 32 GB and
+so on down to 256 MB, writes the size to the card's resizable BAR register and
+has Linux detect the card again. Upstream bridge windows are reopened as needed.
+Several cards are handled together and get the same size. The register resets at
+power-off, so the startup job repeats this before the driver attaches.
 
 **Memory clock unlock.** The source and NVIDIA's files are downloaded and
 compared with fixed checksums before anything is installed. The module runs
@@ -111,7 +118,7 @@ change something need `"confirm": true`.
 | `POST /api/burn/queue_start` | Burn a checked queue |
 | `GET /api/burn/history` | Verified burns |
 | `POST /api/driver/op` | `load`, `unload`, `blacklist` or `unblacklist` |
-| `GET`, `POST /api/memory-window` | Memory window status, repair and startup job |
+| `GET`, `POST /api/memory-window` | BAR status, resize and startup job |
 | `POST /api/vbios/backup`, `/api/vbios/flash` | VBIOS tools |
 | `POST /api/inforom/backup`, `/api/inforom/ecc` | InfoROM tools |
 | `GET /api/flash/status` | Flash progress |

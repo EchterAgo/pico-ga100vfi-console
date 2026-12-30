@@ -21,7 +21,7 @@ a stock card to a finished one, with pictures.
 |---|---|
 | Guided unlock | Eight steps, one action each. Nothing burns until you type `BURN` |
 | A100 conversion | A100 device ID, VBIOS flash with live progress, and ECC memory |
-| Memory window repair | Makes the card usable in computers that cannot give it 128 GB of address space |
+| BAR resize | Makes the card usable in computers that cannot give it a 128 GB BAR, and repeats it at every startup ([how to](docs/USER-GUIDE.md#resize-the-bar-memory-window)) |
 | Monitoring | Temperatures, power, load, clocks and ECC errors for every GPU in the computer |
 | Overclocking | Core offset, power limit and memory clock, with a memory test at every step |
 | Benchmark | Compute, card memory and PCIe speed in about 10 seconds, with history |
