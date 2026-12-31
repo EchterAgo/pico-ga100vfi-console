@@ -1466,6 +1466,17 @@ def burn_window(rd, plm_cmd_bits=True):
     return all(c["ok"] for c in checks), checks
 
 
+def open_fusectrl(rd, wr):
+    """Open the fuse controller's access mask before a check or a burn. Some
+    cards leave Goldilocks with one bit closed (0xFFFFFFFE seen), which the
+    gate refuses although the card lets us open it."""
+    try:
+        from . import ga100_ff as ff
+    except ImportError:
+        import ga100_ff as ff
+    return ff.open_ctrl_mask(rd, wr)
+
+
 def _fusectrl_idle(rd, timeout_s):
     t0 = time.time()
     while time.time() - t0 < timeout_s:
@@ -1658,6 +1669,7 @@ def arm_window(rd, wr):
     FUSECTRL_PLM is checked relaxed (cmd bits only): the …075 PLM re-lock
     of bit 4 seconds after Goldilocks must not veto a burn the hardware
     still accepts (see burn_window docstring)."""
+    open_fusectrl(rd, wr)
     ok, checks = burn_window(rd, plm_cmd_bits=True)
     if not ok:
         return False, checks          # never SENSE into a bad window
@@ -1669,6 +1681,7 @@ def arm_window(rd, wr):
             checks.append({"name": "SENSE idle", "value": rd(FUSECTRL),
                            "want": "idle", "ok": False})
             return False, checks
+        open_fusectrl(rd, wr)
         ok, rechecks = burn_window(rd, plm_cmd_bits=True)   # SENSE can disturb the window
         checks.extend(rechecks)
         if not ok:
@@ -5806,6 +5819,7 @@ def burn_preview_api(body):
         return {"error": "card busy"}
     try:
         with Bar0(bdf) as bar:
+            open_fusectrl(bar.rd32, bar.wr32)
             rep = burn_preview(ReadOnlyFuse(bar.rd32, bar.wr32),
                                row, value, mirror)
             chip = _chip_key_via_macro(bar.rd32, bar.wr32)
@@ -5949,6 +5963,7 @@ def burn_check(row, value, mirror, bdf=None):
         bar = fd.Bar(bdf)
         try:
             rd, wr = bar.rd, bar.wr
+            open_fusectrl(rd, wr)
             en_sw = rd(EN_SW_OVERRIDE)
             if en_sw != 0:
                 wr(EN_SW_OVERRIDE, 0)
@@ -6074,6 +6089,7 @@ def burn_api(body):
     ack = bool(body.get("ack_uncertain"))
     try:
         with Bar0(bdf) as bar:
+            open_fusectrl(bar.rd32, bar.wr32)
             ro = ReadOnlyFuse(bar.rd32, bar.wr32)
             if kind == "ff":
                 # PLANE GATE re-check at burn time (server-side, never trust
@@ -7092,6 +7108,7 @@ def _burn_records(bar, records, bdf, params, stats):
     results = []
     burned_ok = []
     journal = _journal_path()
+    open_fusectrl(bar.rd32, bar.wr32)
     ro = ReadOnlyFuse(bar.rd32, bar.wr32)
     pair_err = _retarget_pair_gate(ro, ro.wr, records)
     for i, rec in enumerate(records):
@@ -7344,6 +7361,7 @@ def campaign_worker(params, records):
         try:
             with card_lock:
                 with Bar0(bdf) as bar:
+                    open_fusectrl(bar.rd32, bar.wr32)
                     wok, wchecks = burn_window(bar.rd32)
                     if wok:
                         if records:

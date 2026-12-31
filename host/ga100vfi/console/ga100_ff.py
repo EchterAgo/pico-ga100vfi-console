@@ -1383,23 +1383,39 @@ def check_column_rir(rows, fields=ALL_COLUMN_FIELDS):
                     "RIR targets a selected native data/control bit; column programming is unsupported")
 
 
+def open_ctrl_mask(rd, wr):
+    """Open the fuse controller's access mask (CTRL_PLM) where the card lets
+    us, and return what it reads afterwards. The mask is a plain register, not
+    a fuse: a power cycle resets it. Bit 4 is our own write permission; without
+    it the card would drop the write. wr must be a single 32-bit store."""
+    mask = rd(CTRL_PLM)
+    if mask == 0xFFFFFFFF or mask >> 16 == 0xBADF or not mask & 0x10:
+        return mask
+    wr(CTRL_PLM, 0xFFFFFFFF)
+    return rd(CTRL_PLM)
+
+
 def require_read_access(bar):
     """Refuse a row read only when the fuse controller really is closed to us.
 
-    One mask (CTRL_PLM) guards FUSECTRL, FUSEADDR and EN_SW_OVERRIDE. Some
-    cards read below 0xFFFFFFFF there and still take commands, so a partly
-    closed mask is settled by a test: put another row number in FUSEADDR, read
-    it back, restore it. No command is issued. The burn checks do not use this.
+    One mask (CTRL_PLM) guards FUSECTRL, FUSEADDR and EN_SW_OVERRIDE. Open it
+    if the card allows that. Some cards stay below 0xFFFFFFFF and still take
+    commands, so what is left is settled by a test, never by the mask bits: put
+    another row number in FUSEADDR, read it back, restore it. No command is
+    issued.
     """
-    mask = checked_read(bar, CTRL_PLM)
+    checked_read(bar, CTRL_PLM)
+    mask = open_ctrl_mask(bar.read32, bar.write32)
     if mask == 0xFFFFFFFF:
         return
     closed = (f"The card is not accepting fuse reads (access mask {mask:#010x}). "
               "Shut the computer down, switch the power supply off for a minute, "
               "then start again: a restart alone does not reset the card")
-    require(mask & 1, closed)
-    wait_idle(bar)
-    saved = checked_read(bar, ADDR)
+    try:
+        wait_idle(bar)
+        saved = checked_read(bar, ADDR)
+    except Refusal as error:
+        raise Refusal(f"{closed} ({error})") from error
     require(saved < ROW_COUNT, "Noncanonical FUSEADDR")
     bar.write32(ADDR, saved ^ 1)
     latched = checked_read(bar, ADDR) == saved ^ 1
@@ -1677,7 +1693,11 @@ class LinuxBar:
         return struct.unpack_from("<I", self.mm, offset)[0]
 
     def write32(self, offset, value):
-        struct.pack_into("<I", self.mm, offset, word(value))
+        # One aligned store. struct.pack_into writes a zero first, and a zero
+        # in a privilege mask closes it until the next power cycle.
+        require(offset % 4 == 0, "Unaligned register write")
+        with memoryview(self.mm) as raw, raw.cast("I") as regs:
+            regs[offset // 4] = word(value)
 
     def close(self):
         try:
