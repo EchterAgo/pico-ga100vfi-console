@@ -65,6 +65,7 @@ MHZ = 27                    # memory clock = multiplier x 27 MHz
 MAX_MULT = 80
 PLL_LOCK, PLL_CFG, PLL_COEFF = 0x903C7C, 0x903C90, 0x903C98
 PLL_COEFF_ALL, PRI_FENCE = 0x98BC98, 0x1211FC
+PARTS, PART_STEP = 24, 0x4000       # the PLL addresses above are partition 0
 
 
 class OcError(Exception):
@@ -213,9 +214,18 @@ def _bad(v):
     return v in (0, 0xFFFFFFFF) or v & 0xFFF00000 == 0xBAD00000
 
 
+def _pll(rd):
+    """Lock, config and multiplier address of the first memory partition in
+    use. Any partition can be switched off, 0 too, and then reads as an error;
+    all partitions run at one clock."""
+    at = next((i * PART_STEP for i in range(PARTS)
+               if not _bad(rd(PLL_COEFF + i * PART_STEP))), 0)
+    return PLL_LOCK + at, PLL_CFG + at, PLL_COEFF + at
+
+
 def memory_clock(bdf):
     with _regs(bdf) as (rd, _w):
-        lock, cfg, coeff = rd(PLL_LOCK), rd(PLL_CFG), rd(PLL_COEFF)
+        lock, cfg, coeff = map(rd, _pll(rd))
     if _bad(coeff):
         return None
     mult = coeff >> 8 & 0xFF
@@ -248,7 +258,8 @@ def _set_memory_clock(bdf, mult):
     if not 30 <= mult <= MAX_MULT:
         raise OcError("this memory clock is outside the supported range")
     with _regs(bdf, True) as (rd, wr):
-        lock, old = rd(PLL_LOCK), rd(PLL_COEFF)
+        a_lock, a_cfg, a_coeff = _pll(rd)
+        lock, old = rd(a_lock), rd(a_coeff)
         if not _open(lock):
             raise OcError("the card's memory clock is write-protected")
         if _bad(old):
@@ -258,12 +269,12 @@ def _set_memory_clock(bdf, mult):
             wr(PLL_COEFF_ALL, v)
             wr(PRI_FENCE, 0)
             for _ in range(500):
-                rd(PLL_CFG)
+                rd(a_cfg)
             end = time.monotonic() + 0.5
             while time.monotonic() < end:
-                c = rd(PLL_CFG)
+                c = rd(a_cfg)
                 if c != 0xFFFFFFFF and c & 0x20:
-                    return rd(PLL_COEFF) == v
+                    return rd(a_coeff) == v
             return False
         if not put(old & ~0xFF00 | mult << 8):
             back = put(old)

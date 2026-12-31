@@ -136,6 +136,7 @@ import glob
 import hashlib
 import io
 import codecs
+import contextlib
 import functools
 import select
 import json
@@ -257,26 +258,51 @@ GFW_BOOT, FEAT_READOUT_1 = 0x00118234, 0x00823818
 READOUT_REGS = {"GFW_BOOT": GFW_BOOT, "FEAT_READOUT_1": FEAT_READOUT_1}
 ALLSPARK_TAG = "[The Lab / allspark, unverified on our silicon]"
 
-# Reference list of values that must never be written (frontend renders it
-# read-only). 'enforced' marks a guard already blocking it in code
-# (bit5-set FF records: ff_policy).
+# Values that must never be written (the page shows this list). 'enforced'
+# marks what never_write_reason refuses, in the plan check and again right
+# before a burn.
 NEVER_WRITE = [
     {"register": "FEAT_OVR_ROW_REMAP", "offset": "0x823824", "value": "3",
-     "effect": "confirmed kill x2 — bricked two cards",
+     "effect": "Destroyed two cards.", "enforced": True,
      "source": ALLSPARK_TAG},
     {"register": "FEAT_OVR_QUADRO", "offset": "0x823808", "value": "0xffffffff",
-     "effect": "booter halts at 0x29; revert only via the driver",
+     "effect": "The card stops during startup, at step 0x29. "
+               "Only the driver can undo it.", "enforced": True,
      "source": ALLSPARK_TAG},
-    {"register": "fuse rows 0/1 (main array)", "offset": "rows 0-1",
-     "value": "all-ones",
-     "effect": "all-ones into rows 0/1 bricks boot — no revert path",
+    {"register": "Fuse rows 0 and 1", "offset": "rows 0-1",
+     "value": "all ones",
+     "effect": "The card no longer starts. This cannot be undone.",
+     "enforced": True,
      "source": ALLSPARK_TAG},
-    {"register": "FF region (rows 222-487)", "offset": "rows 222-487",
-     "value": "bit5 set in data word",
-     "effect": "bit5-set word is the invalidation flag, not a chain/block "
-               "record — burns as garbage",
+    {"register": "Fuse record area (FF)", "offset": "rows 222-487",
+     "value": "bit 5 set",
+     "effect": "Bit 5 marks a record as invalid, so the row is wasted.",
      "enforced": True, "source": ALLSPARK_TAG},
 ]
+
+
+NEVER_WRITE_REGISTERS = {0x823824: "FEAT_OVR_ROW_REMAP",
+                         0x823808: "FEAT_OVR_QUADRO"}
+
+
+def never_write_reason(row, value, kind="ff"):
+    """Why this fuse write is refused on every card, or None. Rows 0 and 1
+    hold the card's own control fuses and no feature needs them, so every
+    value is refused there, not only all ones. A boot instruction is
+    refused when it writes one of NEVER_WRITE_REGISTERS: its first word
+    carries the register address in bits 6-31 (low bits 0x3D)."""
+    if row in (0, 1):
+        return (f"row {row} holds the card's control fuses — a wrong bit "
+                "there stops the card from starting for good")
+    if kind == "ff" and (value >> 5) & 1:
+        return (f"row {row}: bit 5 is set in 0x{value:08X} — the card would "
+                "treat it as a boot instruction, not a record")
+    if kind == "iff" and value & 0x3F == 0x3D:
+        name = NEVER_WRITE_REGISTERS.get((value >> 4) & ~3)
+        if name:
+            return (f"row {row}: this boot instruction writes {name}, which "
+                    "has destroyed or stopped cards")
+    return None
 
 
 def gfw_boot_note(v):
@@ -1742,6 +1768,10 @@ def burn_execute(rd, wr, row, value, old, bdf, journal=None,
     cleared, EN restore in finally. GPIO/TRIGGER/EN=1 writes exist ONLY
     here — never in probe / poller / burn_check / fusedump / mock."""
     rep = {"row": row, "value": value, "old": old}
+    never = never_write_reason(row, value, kind)
+    if never:
+        rep["result"] = f"ABORT — {never} (no writes issued)"
+        return rep
     bound = driver_of(bdf)                    # ref bar.require_unbound
     if bound:
         rep["result"] = (f"ABORT — driver '{bound}' is bound to {bdf}; "
@@ -4806,6 +4836,9 @@ def direct_policy(row, value, old, queued_rows):
     issues = []
     if not 0 <= row < FF_START:
         issues.append(f"direct row {row} is not < {FF_START}")
+    never = never_write_reason(row, value, "direct")
+    if never:
+        issues.append(never)
     delta = (value & ~old) & 0xFFFFFFFF
     if delta == 0:
         issues.append(f"row {row}: delta is zero — nothing to burn")
@@ -4827,7 +4860,8 @@ def iff_policy(layout, row, value, ff_rows):
     row blank, and every FF record must sit BELOW it (the first bit5 row
     becomes IFF_RECORD.start; FF records at or above it would stop being
     replayed)."""
-    issues = []
+    never = never_write_reason(row, value, "iff")
+    issues = [never] if never else []
     if row not in IFF_MACRO_ROWS:
         issues.append(f"iff row {row} outside the macro slots "
                       f"{IFF_MACRO_ROWS[0]}-{IFF_MACRO_ROWS[-1]}")
@@ -6252,6 +6286,9 @@ def _p2p_retarget_map(bdf, snap=None):
             return {}
         _RETARGET_SKIP[0] = None
         return {p.row: p for p in patches}
+    except ff.Refusal as e:
+        _RETARGET_SKIP[0] = str(e)
+        return {}
     except Exception as e:
         _RETARGET_SKIP[0] = f"retarget re-derivation failed: {e!r}"
         return {}
@@ -6349,8 +6386,8 @@ def validate_burn_queue(bdf, records):
             return {"error": f"iff placement policy: row {rec['row']} is a "
                     "p2p retarget but the retarget could not be re-derived "
                     "from the card right now — " + _RETARGET_SKIP[0] +
-                    " — nothing was changed; hold a goldilocks frame and "
-                    "run Check the plan again"}
+                    " — nothing was changed; fix that, then run "
+                    "Check the plan again"}
         elif (rec["kind"] == "iff" and rec["row"] not in IFF_MACRO_ROWS
               and (p := retargets.get(rec["row"])) is not None
               and rec["value"] == p.after
@@ -8335,6 +8372,7 @@ def gpus_all():
                 st["clocks.mem"] = gpu_memory_clock(bdf, st["clocks.mem"])
                 st["temperature.hotspot"] = gpu_hotspot(
                     bdf, st["temperature.gpu"])
+                e.update(hbm_probe.live_details(bdf))
     for bdf, e in out.items():
         e["driver"] = driver_of(bdf)
     return gpus_response(sorted(out.values(), key=lambda e: e["bdf"]))
@@ -10490,9 +10528,12 @@ def _ecc_counts(bdf):
         return None
 
 
-def _ecc_blank_image(data):
-    """Return (new_bytes, changed) with only the ECC object replaced by the
-    validated blank default. Refuses anything that is not exactly that."""
+def _ecc_reset_images(data):
+    """(without, blank, changed): this InfoROM without its ECC records, and
+    the same InfoROM with an empty ECC record. nvflash keeps the card's
+    counters when it is only given an empty record, so the record has to go
+    first. Only the layout the ECC patch makes is accepted: both records at
+    the end of the file. Everything else in the InfoROM stays the same."""
     import importlib.util
     path = _patch_inforom_script()
     if path is None:
@@ -10501,31 +10542,81 @@ def _ecc_blank_image(data):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     objects = mod.parse_ifr(data)
-    blank = mod.DEFAULTS[b"ECC"]
+    default = mod.DEFAULTS[b"ECC"]
     ecc = objects.get(b"ECC")
     if ecc is None:
-        raise ValueError("ECC object is missing from this InfoROM")
-    if len(ecc) != len(blank) or ecc[:8] != blank[:8]:
-        raise ValueError("ECC object format is not the validated one — refusing")
-    patched = bytearray(data)
-    offset = next(struct.unpack_from("<H", patched, slot + 3)[0]
-                  for slot in mod.DIRECTORY if patched[slot:slot + 3] == b"ECC")
-    patched[offset:offset + len(blank)] = blank
-    result = bytes(patched)
-    verified = mod.parse_ifr(result)
-    if len(result) != len(data) or any(
-            verified[tag] != obj for tag, obj in objects.items()
-            if tag != b"ECC"):
-        raise ValueError("ECC reset changed something besides the ECC object")
-    return result, ecc != blank
+        raise ValueError("this InfoROM has no ECC record. Use InfoROM patch "
+                         "for ECC to add one")
+    if len(ecc) != len(default) or ecc[:8] != default[:8]:
+        raise ValueError("the ECC record has an unknown format")
+    slots = [(i, data[i:i + 3], struct.unpack_from("<H", data, i + 3)[0])
+             for i in mod.DIRECTORY if data[i:i + 5] != bytes(5)]
+    tail = slots[-2:]
+    cut = min(off for _i, _t, off in tail)
+    if ({t for _i, t, _o in tail} != {b"EEN", b"ECC"}
+            or len(data) - cut != len(ecc) + len(objects[b"EEN"])
+            or any(off >= cut for _i, _t, off in slots[:-2])):
+        raise ValueError("the ECC record is not where the ECC patch puts it")
+    without = bytearray(data[:cut])
+    for i, _t, _o in tail:
+        without[i:i + 5] = bytes(5)
+    blank = bytearray(data)
+    at = next(off for _i, t, off in tail if t == b"ECC")
+    blank[at:at + len(default)] = default
+    without, blank = bytes(without), bytes(blank)
+    left, full = mod.parse_ifr(without), mod.parse_ifr(blank)
+    if (set(objects) - set(left) != {b"EEN", b"ECC"}
+            or any(left[t] != objects[t] for t in left if t != b"ROM")
+            or any(full[t] != objects[t] for t in full if t != b"ECC")):
+        raise ValueError("the change would touch more than the ECC record")
+    return without, blank, ecc != default
+
+
+def _has_ecc_record(path):
+    """True/False from a saved InfoROM, None when it cannot be read."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(112)
+        if head[:4] != b"ROM\x01":
+            return None
+        return any(head[i:i + 3] == b"ECC" for i in range(14, 109, 5))
+    except (OSError, TypeError):
+        return None
+
+
+DRIVER_HOLD_FILE = "/run/modprobe.d/ga100-inforom-hold.conf"
+
+
+@contextlib.contextmanager
+def _driver_hold():
+    """Keep the driver from loading between two InfoROM writes: some systems
+    load it again by themselves within seconds. /run is empty after a
+    restart, so this can never outlive one."""
+    made = False
+    try:
+        os.makedirs(os.path.dirname(DRIVER_HOLD_FILE), exist_ok=True)
+        with open(DRIVER_HOLD_FILE, "w") as f:
+            f.write("".join(f"install {m} /bin/false\n" for m in (
+                "nvidia", "nvidia_uvm", "nvidia_modeset", "nvidia_drm",
+                "nvidia_peermem")))
+        made = True
+    except OSError:
+        pass            # each write still checks that the driver is unloaded
+    try:
+        yield
+    finally:
+        if made:
+            try:
+                os.unlink(DRIVER_HOLD_FILE)
+            except OSError:
+                pass
 
 
 def inforom_ecc_reset_api(body):
     """POST /api/inforom/ecc_reset — clear the ECC error counters only; this
-    repairs nothing. Driver bound: nvidia-smi --reset-ecc-errors, after the
-    old counts are saved. Driver unloaded: back up the InfoROM and write it
-    back with only its ECC object blanked. One never falls through to the
-    other."""
+    repairs nothing. Two InfoROM writes, each read back: first without the
+    ECC record, then with an empty one. The driver cannot clear the lifetime
+    counters of these cards, so it has to be unloaded."""
     if GLITCH["running"]:
         return {"error": "glitch campaign running — the card must be idle "
                          "for an ECC counter reset"}
@@ -10534,93 +10625,87 @@ def inforom_ecc_reset_api(body):
         return {"error": err}
     bound = driver_of(bdf)
     if bound == "nvidia":
-        method = "driver"
-    elif nvidia_modules_loaded():
-        return {"error": "NVIDIA modules are loaded but do not control "
-                         "this card — load the driver for it, or unload "
-                         "the modules, then try again"}
-    elif bound:
+        now = _ecc_counts(bdf)
+        if now is not None and not any(now.values()):
+            return {"error": "The ECC error counters of this card are "
+                             "already zero."}
+        return {"counts": now, "error": "The NVIDIA driver is loaded. " + (
+            f"Lifetime errors now: {now['corrected.aggregate']} corrected, "
+            f"{now['uncorrected.aggregate']} uncorrected. " if now else "") +
+            "To clear them, stop every program that uses the GPU, unload the "
+            "driver and press this button again. If the driver comes back by "
+            "itself, use Blacklist in the Drivers tab until you are done."}
+    if nvidia_modules_loaded():
+        return {"error": "The NVIDIA driver is loaded. Unload it, then press "
+                         "this button again."}
+    if bound:
         return {"error": f"driver '{bound}' is bound to {bdf} — unload "
                          "it before resetting the ECC counters"}
-    else:
-        method = "flash"
     if body.get("dry_run"):
-        return {"ok": True, "dry_run": True, "method": method,
-                "counts": _ecc_counts(bdf) if method == "driver" else None}
+        return {"ok": True, "dry_run": True, "method": "flash"}
     if body.get("confirm") is not True:
         return {"error": "confirm required — this erases the card's ECC "
                          "error history"}
-    journal = _journal_path()
-    if method == "driver":
-        before = _ecc_counts(bdf)
-        if before is None:
-            return {"error": "cannot read the ECC counters — nothing was "
-                             "changed"}
-        serial, _src = card_serial(bdf)
-        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        try:
-            os.makedirs(inforom_backups_dir(), exist_ok=True)
-            record = os.path.join(
-                inforom_backups_dir(),
-                f"{serial or 'noserial'}-{stamp}-ecc-counts.json")
-            with open(record, "w") as f:
-                json.dump({"serial": serial, "bdf": bdf,
-                           "when": stamp, "counts": before}, f, indent=2)
-        except OSError as e:
-            return {"error": f"cannot write the counters backup: {e} — "
-                             "nothing was changed"}
-        journal_append(journal, "inforom_ecc_reset", method=method,
-                       step="reset", counts=before,
-                       **journal_card_fields(bdf))
-        outputs = []
-        for scope in ("0", "1"):         # 0 = since driver load, 1 = lifetime
-            outputs.append(sh(["nvidia-smi", "--id=" + bdf, "-p", scope]))
-        output = "\n".join(outputs)
-        after = _ecc_counts(bdf)
-        ok = after is not None and all(v == 0 for v in after.values())
-        result = {"ok": ok, "method": method, "before": before,
-                  "after": after, "record": record, "output": output}
-        if not ok:
-            result["error"] = ("The driver did not clear the counters. Unload "
-                               "the NVIDIA driver and run this again to use "
-                               "the InfoROM method.")
-        return result
-    nv = nvflash_bin()
-    if not nv:
+    if not nvflash_bin():
         return {"error": "nvflash not found — vendored host/bin/nvflash "
                          "missing and no nvflash_path/PATH entry"}
-    entry, bad = inforom_backup_run(bdf, journal)
-    if bad:
-        return {"error": f"refusing ECC reset — InfoROM backup failed: {bad}"}
-    try:
-        with open(entry["path"], "rb") as f:
-            data = f.read()
-        new_image, changed = _ecc_blank_image(data)
-    except (ValueError, OSError) as e:
-        return {"ok": False, "error": f"{e} — nothing was written",
-                "backup": entry["path"]}
-    if not changed:
-        return {"ok": True, "method": "flash",
-                "note": "The counters are already zero; nothing was written.",
-                "backup": entry["path"]}
-    zero_path = entry["path"].replace(".ifr", "-ecc-zero.ifr")
-    try:
-        with open(zero_path, "wb") as f:
-            f.write(new_image)
-    except OSError as e:
-        return {"ok": False, "error": f"{e} — nothing was written",
-                "backup": entry["path"]}
-    journal_append(journal, "inforom_ecc_reset", method=method,
-                   step="flash", **journal_card_fields(bdf))
-    result = inforom_flash_api({"file": zero_path, "confirm": True,
-                                "patch_ids": body.get("patch_ids") is True,
-                                "bdf": bdf})
-    result["method"] = "flash"
-    result["original"] = entry["path"]
-    if result.get("ok"):
-        result["note"] = ((result.get("note") or "") +
-                          " Restart with a full power-off to load it.").strip()
-    return result
+    journal = _journal_path()
+    with _driver_hold():
+        entry, bad = inforom_backup_run(bdf, journal)
+        if bad:
+            return {"error": f"refusing ECC reset — InfoROM backup failed: {bad}"}
+        saved = entry["path"]
+        base = saved[:-4] if saved.endswith(".ifr") else saved
+        files = (base + "-no-ecc.ifr", base + "-blank-ecc.ifr")
+        try:
+            with open(saved, "rb") as f:
+                without, blank, changed = _ecc_reset_images(f.read())
+            if not changed:
+                return {"ok": True, "method": "flash", "original": saved,
+                        "note": "The counters are already zero. Nothing was "
+                                "written."}
+            for path, image in zip(files, (without, blank)):
+                with open(path, "wb") as f:
+                    f.write(image)
+        except (ValueError, OSError) as e:
+            return {"ok": False, "original": saved,
+                    "error": f"Nothing was written: {e}."}
+        journal_append(journal, "inforom_ecc_reset", method="flash",
+                       step="flash", **journal_card_fields(bdf))
+        res = {"ok": False, "method": "flash", "original": saved,
+               "steps": [], "output": ""}
+
+        def write(name, path):
+            r = inforom_flash_api({"file": path, "confirm": True, "bdf": bdf,
+                                   "patch_ids": body.get("patch_ids") is True})
+            res["steps"].append({"name": name, "ok": bool(r.get("ok"))})
+            res["output"] += (r.get("output_tail") or "") + "\n"
+            return r
+
+        r = write("Remove the old ECC record", files[0])
+        if not r.get("ok"):
+            still = _has_ecc_record((r.get("verify") or {}).get("readback"))
+            res["error"] = (
+                "The card kept its old ECC record, so the counters were not "
+                "cleared. Nothing more was written." if still else
+                "The old ECC record is gone, but the card reads back something "
+                "else than was written. Do not turn the computer off and do "
+                "not flash again. Save a Support bundle and ask for help."
+                if still is False else
+                r.get("error") or "The first write failed. Nothing more was "
+                "written. Read the output before you try again.")
+            return res
+        r = write("Add an empty ECC record", files[1])
+        if not r.get("ok"):
+            res["error"] = ("The old counters are gone, but the empty ECC "
+                            "record was not written. Do not turn the computer "
+                            "off. Press InfoROM patch for ECC to add it."
+                            + (f" ({r['error']})" if r.get("error") else ""))
+            return res
+        res["ok"] = True
+        res["note"] = ("Restart the computer. The driver then shows the "
+                       "counters at zero.")
+        return res
 
 
 # ---------------------------------------------------------------- self-update

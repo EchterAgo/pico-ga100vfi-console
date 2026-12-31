@@ -48,6 +48,11 @@ lspci -nn | grep -i nvidia
 
 ## 1. Wire the Pico to the card
 
+> **Flash the Pico before you connect it to the card.** A Pico that still holds
+> another program can send the wrong signals to the card. If it is already
+> connected, turn the computer off, unplug it and take the wires off the Pico.
+> Then flash the Pico and connect the wires again.
+
 **Put the firmware on the Pico**
 
 1. Download the firmware for your board from the
@@ -59,7 +64,7 @@ lspci -nn | grep -i nvidia
 
 **Connect the wires**
 
-Turn the computer off, unplug it and take the card out. The Pico connects to
+Only go on once the firmware is on the Pico. Turn the computer off, unplug it and take the card out. The Pico connects to
 three points on the card and to ground. You can solder the wires or use a jig.
 
 ![The connection points on the card](images/wiring-points.png)
@@ -335,6 +340,10 @@ stay usable.
 and live graphs. Temperature colours run from blue (cold) through green,
 yellow and orange to red (hot).
 
+**SM / CUDA cores** shows how many of each the card has in use.
+**Memory stacks** shows the temperature of each memory stack, A to F. The hottest
+has a red border. A stack marked *off* is not in use on that card.
+
 ![GPU Info](images/guide-gpu-info.png)
 
 The **ECC errors** column should stay at 0. *Corrected* errors were repaired by
@@ -464,6 +473,7 @@ hidden, but read a downloaded log before you share it.
 | No card found | Turn the computer off and reseat the card and its power cables |
 | The card is not found after the burn | [Set the PCIe link speed to Gen1](#set-the-pcie-link-speed-to-gen1), then do a cold restart |
 | No Pico found | Use a USB cable that carries data, then try another port |
+| The card is not accepting fuse reads | Shut the computer down, switch the power supply off for a minute, then start again without loading the driver. A normal restart is not enough |
 | Most shots are not reaching the card | Check the four wires, ground first. With a jig, turn the computer off and check that every pin touches its point |
 | The hunt keeps failing | Check that the fan is running, let the card cool, do a cold restart and start the hunt again |
 | The window closed before the burn | Run the hunt again. Your plan is kept |

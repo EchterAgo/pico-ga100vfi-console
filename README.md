@@ -49,7 +49,7 @@ the burn queue, and VBIOS and InfoROM tools.
 
 ## Quick start
 
-Wire the card first ([user guide, part 1](docs/USER-GUIDE.md#1-wire-the-pico-to-the-card)).
+**Flash the Pico before you connect it to the card**, then wire it ([user guide, part 1](docs/USER-GUIDE.md#1-wire-the-pico-to-the-card)).
 Then, on Ubuntu or Debian:
 
 ```sh

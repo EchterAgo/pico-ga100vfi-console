@@ -576,6 +576,8 @@ HTML = r"""<!DOCTYPE html>
   .gmcell svg { display:block; width:100%; height:44px; margin:4px 0; } .gmcell polyline { fill:none; stroke:var(--gm, var(--accent)); stroke-width:1.5; vector-effect:non-scaling-stroke; }
   .gmecc { display:flex; flex-wrap:wrap; gap:2px 10px; margin-top:5px; font-size:12px; } .gmecc .note { flex-basis:100%; }
   .tb { display:inline-block; min-width:30px; padding:1px 7px; border-radius:4px; text-align:center; font-weight:600; color:#fff; }
+  #gpu-banner .gtab th { white-space:normal; vertical-align:bottom; } #gpu-banner .gtab .gtnone { display:block; white-space:normal; }
+  .stk { display:grid; grid-template-columns:repeat(6,28px); gap:6px; text-align:center; } .stk .tb { padding:1px 0; min-width:0; width:28px; font-size:12px; } .stk .top .tb { outline:2px solid #ff3b30; outline-offset:1px; }
   .tb.cold { background:#1f5fa8; } .tb.cool { background:#23702f; } .tb.mild { background:#e3b341; color:#1c1500; } .tb.warm { background:#b85000; } .tb.hot { background:#b3261e; }
   .c-load { color:#22d3ee; } .c-mem { color:#e879f9; } .c-pow { color:#eab308; }
   .gtsub { font-size:11.5px; margin-top:2px; } .gmcell .warn, .gmcell .bad { font-size:12px; }
@@ -1042,6 +1044,10 @@ HTML = r"""<!DOCTYPE html>
   .hb-unread { color:var(--bad); border-color:var(--bad); }
   .flive { border:1px solid var(--border); border-radius:6px; padding:10px 12px; margin:8px 0; max-width:760px; }
   .flive progress { width:100%; height:8px; margin:6px 0; accent-color:var(--accent); }
+  .logbox.done { background:none; border:0; padding:0; max-height:none; overflow:visible; font:inherit; color:inherit; white-space:normal; }
+  .fdone { border-left:3px solid var(--ok); } .fdone.bad { border-left-color:var(--bad); color:inherit; }
+  .fdone dl { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:4px 14px; margin:8px 0; font-size:12.5px; } .fdone dt { color:var(--muted-foreground); } .fdone dd { margin:0; overflow-wrap:anywhere; }
+  .fdone details pre { min-height:0; max-height:260px; overflow:auto; }
   .flive pre { margin:6px 0 0; font-size:11.5px; white-space:pre-wrap; overflow-wrap:anywhere; min-height:9em; }
   .act-card { width:min(760px,calc(100vw - 24px)); box-sizing:border-box; display:flex; flex-direction:column; max-height:min(760px,calc(100vh - 32px)); }
   .act-head, .act-sub { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 16px; }
@@ -3579,7 +3585,39 @@ function flashLiveHtml(j) {
     `<span class="note"> ${j.percent !== null && j.percent !== undefined ? esc(j.percent) + "% · " : ""}${sec(j.elapsed_s || 0)}</span></div>` +
     `<progress max="100"${j.percent !== null && j.percent !== undefined ? ` value="${esc(j.percent)}"` : ``} aria-label="Flash progress"></progress>` +
     (last > 0 ? `<div class="note">${ph.slice(0, last).map(p => "✓ " + esc(FLASH_SAY[p.name] || p.name) + " " + sec(p.s)).join(" · ")}</div>` : ``) +
-    `<pre class="mono">${esc((j.lines || []).slice(-8).join("\n"))}</pre></div>`;
+    `<pre class="mono">${esc(flashClean((j.lines || []).join("\n")).split("\n").slice(-8).join("\n"))}</pre></div>`;
+}
+// nvflash redraws a text progress bar; the page has its own, so drop those
+function flashClean(text) {
+  return String(text || "").replace(/\[[=> ]*\]\s*\d{1,3}\s*%/g, "\n").split(/[\r\n]+/)
+    .map(x => x.trimEnd()).filter((x, i, a) => x.trim() && x !== a[i - 1]).join("\n");
+}
+// The finished view of every flash-tool job: verdict, facts, steps, then the
+// tool's own text folded away.
+function flashDoneHtml(r) {
+  const ph = r.phases || [], raw = flashClean(r.raw);
+  const facts = (r.facts || []).filter(f => f && f[1]);
+  return `<div class="flive fdone${r.ok ? "" : " bad"}" role="status"><div><b class="${r.ok ? "ok" : "bad"}">${r.ok ? "✓" : "✗"} ${esc(r.title)}</b></div>` +
+    (r.text ? `<div class="note">${esc(r.text)}</div>` : ``) +
+    (facts.length ? `<dl>${facts.map(f => `<dt>${esc(f[0])}</dt><dd${f[2] ? ` class="mono"` : ``}>${esc(f[1])}</dd>`).join("")}</dl>` : ``) +
+    (ph.length ? `<div class="note">${ph.map(p => esc(FLASH_SAY[p.name] || p.name) + " " + (p.s < 10 ? p.s.toFixed(1) : Math.round(p.s)) + " s").join(" · ")}</div>` : ``) +
+    (raw ? `<details class="note"><summary>Output of the flash tool</summary><pre class="mono">${esc(raw)}</pre></details>` : ``) + `</div>`;
+}
+function backupDone(j, what) {
+  return j.error ? {ok: false, title: `The ${what} backup failed`, text: j.error, raw: j.output_tail}
+    : {ok: true, title: `${what} backup saved and checked`, facts: [["File", j.path, 1], ["MD5", j.md5, 1]]};
+}
+const pvRaw = p => p ? "\n--- card after the flash ---\n" + (p.lspci || "") + "\n" + (p.nvidia_smi || "") : "";
+function flashSay(id, text) { const el = document.getElementById(id); el.className = "logbox"; el.textContent = text; }
+async function flashDone(id, op, r) {
+  const el = document.getElementById(id);
+  el.className = "logbox done"; el.innerHTML = flashDoneHtml(r);
+  if (!op) return;
+  // the step times come from the job that just ended
+  try {
+    const h = el.innerHTML, j = await (await fetch("/api/flash/status")).json();
+    if (!j.running && j.op === op && el.innerHTML === h) el.innerHTML = flashDoneHtml({...r, phases: j.phases});
+  } catch (e) {}
 }
 let flashTimer = null;
 function flashWatch() {
@@ -5436,6 +5474,7 @@ const GUIDE = [
         `<div>We dip the card's power for a microsecond, many times, until its lock opens. <b>Nothing permanent happens in this step</b> — worst case is the card restarts.</div>` +
         `<div class="note">Verify before you commit: the unlock is glitch-tested HERE first, so you see the features working before any fuse changes. During the burn the console opens the tested safe window again whenever it's needed — any fuse change outside that window is rejected by design.</div>` +
         `<div class="note">Method: adaptive 3-way search (recommended) — it learns from each attempt and finds this card's safe window by itself. The window found is held open for the burn.</div>` +
+        `<div class="note"><b class="warn">Flash the Pico before you connect it to the card.</b> A Pico that still holds another program can send the wrong signals to the card. If yours is connected but not flashed, turn the computer off, unplug it and take the wires off the Pico first.</div>` +
         `<div class="mbtnrow"><button class="btn go" data-gact="hunt" type="button">▶ Start the hunt</button>` +
         `<a class="glink" href="#" data-gact="advhunt">Advanced hunt options</a></div>` +
         `<details class="note"><summary>Advanced hunt options</summary><div class="note" style="margin-top:4px">` +
@@ -5849,7 +5888,7 @@ const GUIDE = [
         if (A.sw.vbRes) {
           h += jface(A.sw.vbRes, () => "The flash tool reported success.");
           if (A.sw.vbRes.backup) h += `<div class="note">Backup used: <span class="mono">${esc(A.sw.vbRes.backup.path)}</span></div>`;
-          if (A.sw.vbRes.output_tail) h += techRaw(A.sw.vbRes.output_tail);
+          if (A.sw.vbRes.output_tail) h += techRaw(flashClean(A.sw.vbRes.output_tail));
           if (A.sw.vbRes.post_verify) h += `<details class="note"><summary>How the card looks right after the flash</summary>` +
             `<pre class="mono" style="white-space:pre-wrap;margin:6px 0 0">${esc((A.sw.vbRes.post_verify.lspci || "") + "\n" + (A.sw.vbRes.post_verify.nvidia_smi || ""))}</pre>` +
             `<div>${esc(A.sw.vbRes.post_verify.note || "")}</div></details>`;
@@ -8247,7 +8286,7 @@ LIVEBOOT = r"""
         D.status = j.status; D.shadow = j.shadow;
         // task 51: Allspark readouts + never-write list ride the live payload
         // (service.enrich_readouts) — refresh the provenance-tagged tiles.
-        D.readouts = j.readouts; D.never_write = j.never_write;
+        D.readouts = j.readouts; D.never_write = j.never_write || D.never_write;
         renderNeverWrite(); renderAllsparkTiles();
         if (j.tpc !== undefined) D.tpc = j.tpc;
         if (j.driver !== undefined) D.driver = j.driver;
@@ -8316,14 +8355,14 @@ LIVEBOOT = r"""
     if (!el) return;
     const list = D.never_write;
     if (!list || !list.length) {
-      uiPaint("t51-neverwrite", el, "awaiting first live poll (/api/live never_write)…"); return;
+      uiPaint("t51-neverwrite", el, "Loading…"); return;
     }
-    uiPaint("t51-neverwrite", el, list.map(e =>
-      `<div style="margin-top:6px"><b class="mono">${esc(e.register)}</b> ` +
-      `<span class="note mono">${esc(e.offset)} = ${esc(e.value)}</span> — ` +
-      `${esc(e.effect)} ` +
-      (e.enforced ? `<span class="pill okl">guarded by console</span>` : "") +
-      ` <span class="pill warnl">The Lab · unverified here</span></div>`).join(""));
+    uiPaint("t51-neverwrite", el, `<div class="gtwrap" style="margin-top:10px"><table class="gtab still">` +
+      `<thead><tr><th>Register or area</th><th>Address</th><th>Value</th><th>What happens</th><th>Protection</th></tr></thead><tbody>` +
+      list.map(e => `<tr><td><b class="mono">${esc(e.register)}</b></td><td class="mono">${esc(e.offset)}</td>` +
+        `<td class="mono">${esc(e.value)}</td><td class="wide">${esc(e.effect)}</td>` +
+        `<td>${e.enforced ? `<span class="slv g">Blocked by the console</span>` : `<span class="slv w">Not blocked</span>`}</td></tr>`).join("") +
+      `</tbody></table></div>`);
   }
   async function fullDump() {
     const b = document.getElementById("fulldump");
@@ -8701,6 +8740,7 @@ LIVEBOOT = r"""
         <button class="btn" id="gc-flash" title="Flash firmware into the Pico 2 from the console: sends 'b' to the selected port (firmware BOOTSEL reboot), waits for the RP2350 drive, writes the .uf2 stored on this host (firmware/build/pwmvid.uf2 — build it on a workstation and scp it over), then reads the firmware banner back and shows it. The board reboots into the new firmware by itself.">⚡ Flash Pico 2</button>
         <span class="note" id="gc-portnote"></span>
         <span class="note" id="gc-flashstate"></span>
+        <div class="note" style="flex-basis:100%"><b class="warn">New Pico?</b> Flash it before you connect it to the card. A Pico that still holds another program can send the wrong signals to the card.</div>
         <div class="field"><label>Goldilocks window</label>
           <select id="gc-hold" title="keep the glitch window open when the campaign hits Goldilocks (skip the VRM revert). Misses/stops always revert.">
             <option value="hold" selected>hold open — no revert (default)</option>
@@ -8786,8 +8826,7 @@ LIVEBOOT = r"""
       </div>
       <div class="note" id="vb-backupinfo" style="margin-top:6px"></div>
       <div class="note" id="vb-warn" style="margin-top:4px"></div>
-      <div id="vb-live"></div><div class="logbox" id="vb-log" style="margin-top:8px">— vbios flash log —</div>
-      <div class="note" id="vb-post" style="margin-top:6px"></div>
+      <div id="vb-live"></div><div class="logbox" id="vb-log" style="margin-top:8px">No flash or backup yet on this page.</div>
       <details class="how"><summary>Technical details</summary><div>nvflash runs with <code>--auto --overridesub --nopowerchk --allowdowngrade</code> on the selected card only (<code>--pcisegbus</code>). After the device ID change the subsystem ID differs from the file. That is expected, and <code>--overridesub</code> allows it. All four driver modules must be unloaded: nvidia, nvidia_uvm, nvidia_modeset and nvidia_drm.</div></details>
     </div>
     <div class="card" id="ir-card" style="margin-top:12px">
@@ -8810,20 +8849,18 @@ LIVEBOOT = r"""
         <label class="checkline" title="apply the proven 2-byte identity patch to a COPY when the image device-id disagrees with the card"><input type="checkbox" id="ir-patchids"> patch ids on mismatch</label>
         <button class="btn danger" id="ir-flash" disabled>⚡ Flash selected InfoROM</button>
         <button class="btn" id="ir-ecc" title="patch_inforom.py apply --enable-ecc (vendored, 0x20B5-patched): dry-run first, then flash; picks the backup dir in the browser">🔐 InfoROM patch for ECC</button>
-        <button class="btn" id="ir-eccreset" title="clears the ECC error counters; repairs nothing; the old counts or a full InfoROM backup are saved first">Reset ECC error counters</button>
+        <button class="btn" id="ir-eccreset" title="Clears the ECC error counters. It repairs nothing. The driver must be unloaded, and a full InfoROM backup is saved first.">Reset ECC error counters</button>
         <button class="btn" id="ir-refresh" title="re-read driver state, nvflash, backups, card ids">⟳</button>
       </div>
       <div class="note" id="ir-backupinfo" style="margin-top:6px"></div>
       <div class="note" id="ir-warn" style="margin-top:4px"></div>
-      <div id="ir-live"></div><div class="logbox" id="ir-log" style="margin-top:8px">— inforom flash log —</div>
-      <div class="note" id="ir-post" style="margin-top:6px"></div>
+      <div id="ir-live"></div><div class="logbox" id="ir-log" style="margin-top:8px">No flash or backup yet on this page.</div>
       <details class="how"><summary>Technical details</summary><div>nvflash runs with <code>--saveinfo</code> for the backup and <code>--auto --noconfirm --flashinforom</code> for the write, on the selected card only. The flash counts as done only when the card reads back byte-identical. A file made for another device ID is refused unless <b>patch ids on mismatch</b> is ticked. The console then changes the ID bytes in a copy (byte 136 and the 16-bit value at byte 140) and flashes the copy.</div></details>
     </div>
     <div class="card" id="t51-neverwrite" style="margin-top:12px">
       <h3>Values that must never be written</h3>
-      <div class="note">Reports from other users. For reference only.</div>
-      <div id="t51-neverwrite-body" class="note">awaiting first live poll
-        (/api/live never_write)…</div>
+      <div class="note">Reported by other users. The console refuses these writes when it checks a plan and again right before a burn. <span class="pill warnl">The Lab · unverified here</span></div>
+      <div id="t51-neverwrite-body">Loading…</div>
     </div>
     <details class="card" id="t51-reset-cheat" style="margin-top:12px">
       <summary>What each kind of reset clears</summary>
@@ -8853,6 +8890,7 @@ LIVEBOOT = r"""
       <b>After a burn</b> do a cold restart, run a new full dump and compare it with your plan.
       Do not run a full dump during a hunt.
     </div>`;
+  renderNeverWrite();
 
   let armToken = null, armExpiry = 0, payloadChecked = null;
   let targetBdf = null;
@@ -11648,14 +11686,12 @@ LIVEBOOT = r"""
     if (save) $("vb-savego").onclick = async () => {
       const btn = $("vb-savego");
       btn.disabled = true;
-      $("vb-log").textContent = "saving current VBIOS (nvflash --save)…";
+      flashSay("vb-log", "saving current VBIOS (nvflash --save)…");
       try {
         const j2 = await jpost("/api/vbios/backup",
                                {dir: j.dir, filename: $("vb-savefn").value.trim(),
                                 bdf: vbGpu()});
-        $("vb-log").textContent = j2.error
-          ? j2.error
-          : "backup saved + verified: " + j2.path + "\nmd5 " + j2.md5;
+        flashDone("vb-log", "", backupDone(j2, "VBIOS"));
         vbWarn(j2.error ? "backup FAILED: " + j2.error : "", j2.error ? "warn" : "");
         if (!j2.error) m.style.display = "none";
         vbRefresh();
@@ -11669,10 +11705,10 @@ LIVEBOOT = r"""
   };
   $("vb-refresh").onclick = vbRefresh;
   $("vb-unload").onclick = async () => {
-    $("vb-log").textContent = "unloading nvidia stack…";
+    flashSay("vb-log", "unloading nvidia stack…");
     const j = await drvUnload();
-    $("vb-log").textContent = (j.log || [j.error || "done"]).join("\n") +
-      (j.note ? "\n" + j.note : "");
+    flashSay("vb-log", (j.log || [j.error || "done"]).join("\n") +
+      (j.note ? "\n" + j.note : ""));
     vbRefresh();
     renderDrivers();
   };
@@ -11697,21 +11733,16 @@ LIVEBOOT = r"""
       `fails. The card may need a COLD BOOT (PSU off) to attach afterwards.${q}`)) return;
     const btn = $("vb-flash"); btn.disabled = true;
     window.__vbStarted = true; flashWatch();
-    $("vb-log").textContent = "Flashing. Do not turn the computer off.";
+    flashSay("vb-log", "Flashing. Do not turn the computer off.");
     try {
       const j = await jpost("/api/vbios/flash",
                             {rom: vbRom.path, confirm: true,
                              protectoff: $("vb-protectoff").checked});
       if (window.__vbVerdict) window.__vbVerdict(j);   // P4b guide observer
-      $("vb-log").textContent = (j.output_tail || j.error || "no output") +
-        (j.backup ? `\n\nbackup: ${j.backup.path}\nmd5 ${j.backup.md5}` : "");
-      if (j.post_verify) $("vb-post").innerHTML =
-        `<b>post-flash verify</b> (best effort)<br>` +
-        `<pre class="mono" style="white-space:pre-wrap">${esc((j.post_verify.lspci || "") + "\n" + (j.post_verify.nvidia_smi || ""))}</pre>` +
-        `<span class="note">${esc(j.post_verify.note || "")}</span>`;
-      vbWarn(j.ok ? "flash done — cold-boot the card to attach the new VBIOS"
-                  : (j.error || "flash FAILED — read the output above"),
-             j.ok ? "okl" : "warn");
+      flashDone("vb-log", "vbios", {ok: j.ok, title: j.ok ? "The VBIOS was written" : "The VBIOS flash failed",
+        text: j.ok ? "Turn the computer fully off and on again so the card loads the new VBIOS." : (j.error || "The flash tool reported a failure. Read its output before you try again."),
+        facts: [["File", vbRom.path, 1], ["Backup", j.backup && j.backup.path, 1]], raw: (j.output_tail || "") + pvRaw(j.post_verify)});
+      vbWarn("");
     } catch (e) {
       const m = "The connection to the console was lost, so the result is not known. Do not turn the computer off; reload this page to see it.";
       vbWarn(m, "warn"); if (window.__vbVerdict) window.__vbVerdict({error: m});
@@ -11875,18 +11906,17 @@ LIVEBOOT = r"""
   };
   $("ir-refresh").onclick = irRefresh;
   $("ir-unload").onclick = async () => {
-    $("ir-log").textContent = "unloading nvidia stack…";
+    flashSay("ir-log", "unloading nvidia stack…");
     const j = await drvUnload();
-    $("ir-log").textContent = (j.log || [j.error || "done"]).join("\n") +
-      (j.note ? "\n" + j.note : "");
+    flashSay("ir-log", (j.log || [j.error || "done"]).join("\n") +
+      (j.note ? "\n" + j.note : ""));
     irRefresh();
     renderDrivers();
   };
   $("ir-backup").onclick = async () => {
-    $("ir-log").textContent = "saving current InfoROM (nvflash --saveinfo)…";
+    flashSay("ir-log", "saving current InfoROM (nvflash --saveinfo)…");
     const j = await jpost("/api/inforom/backup", {bdf: irGpu()});
-    $("ir-log").textContent = j.error
-      ? j.error : "backup saved + verified: " + j.path + "\nmd5 " + j.md5;
+    flashDone("ir-log", "", backupDone(j, "InfoROM"));
     irWarn(j.error ? "backup FAILED: " + j.error : "", j.error ? "warn" : "");
     irRefresh();
   };
@@ -11901,25 +11931,23 @@ LIVEBOOT = r"""
       `2-byte identity patch (byte 136 + u16 @140 from sysfs) is applied\n` +
       `to a COPY and that copy is flashed.\n`
              : `\n'patch ids' is OFF: a device-id mismatch REFUSES the flash.\n`) +
-      `\nThe card needs a COLD BOOT (PSU off) to re-read the InfoROM.`)) return;
+      `\nRestart the computer afterwards so the driver uses the new InfoROM.`)) return;
     const btn = $("ir-flash"); btn.disabled = true;
-    flashWatch(); $("ir-log").textContent = "Flashing. Do not turn the computer off.";
+    flashWatch(); flashSay("ir-log", "Flashing. Do not turn the computer off.");
     try {
       const j = await jpost("/api/inforom/flash",
                             {file: irFile.path, confirm: true,
                              patch_ids: patch, bdf: irGpu()});
-      $("ir-log").textContent = (j.output_tail || j.error || "no output") +
-        (j.note ? "\n\n" + j.note : "") +
-        (j.backup ? `\n\nbackup: ${j.backup.path}\nmd5 ${j.backup.md5}` : "") +
-        (j.verify ? `\nreadback: ${j.verify.readback} — ` +
-          (j.verify.identical ? "BYTE-IDENTICAL ✓" : "DIFFERS ✗") : "");
-      if (j.post_verify) $("ir-post").innerHTML =
-        `<b>post-flash verify</b> (best effort)<br>` +
-        `<pre class="mono" style="white-space:pre-wrap">${esc((j.post_verify.lspci || "") + "\n" + (j.post_verify.nvidia_smi || ""))}</pre>` +
-        `<span class="note">${esc(j.post_verify.note || "")}</span>`;
-      irWarn(j.ok ? "InfoROM flash done + readback identical — cold-boot the card"
-                  : (j.error || "flash FAILED or readback differs — read the output above"),
-             j.ok ? "okl" : "warn");
+      const v = j.verify || {}, differs = !j.ok && v.readback && !v.identical;
+      flashDone("ir-log", "inforom", {ok: j.ok,
+        title: j.ok ? "The InfoROM was written and checked" : differs ? "The card does not hold the file you flashed" : "The InfoROM flash failed",
+        text: j.ok ? "The card reads back exactly what you flashed. Restart the computer so the driver uses it."
+          : differs ? "The flash tool finished, but the InfoROM read back from the card is different. Do not rely on its success message. Compare the two files before you write again."
+          : (j.error || "The flash tool reported a failure. Read its output before you try again."),
+        facts: [["File", j.flashed_file || irFile.path, 1], ["Read back", v.readback ? (v.identical ? "Identical to the file" : "Different from the file") : ""],
+          ["Read-back file", v.readback, 1], ["Backup", j.backup && j.backup.path, 1], ["Note", j.note]],
+        raw: (j.output_tail || "") + pvRaw(j.post_verify)});
+      irWarn("");
     } finally { irRefresh(); }
   };
   // The ECC patch backup dir is PICKED through the directory browser, not
@@ -11944,32 +11972,23 @@ LIVEBOOT = r"""
   async function runEccPatch(bdir) {
     if (!confirm(eccConfirmMsg(irGpu(), bdir))) return;
     const btn = $("ir-ecc"); btn.disabled = true;
-    flashWatch(); $("ir-log").textContent = "Test run first, then the write. Do not turn the computer off.";
+    flashWatch(); flashSay("ir-log", "Test run first, then the write. Do not turn the computer off.");
     try {
       const j = await jpost("/api/inforom/ecc",
                             {bdf: irGpu(), backup_dir: bdir, confirm: true});
-      $("ir-log").textContent = (j.steps || []).map(s =>
-        "── " + s.step + " (rc " + s.rc + ") ──\n" + s.output).join("\n\n") +
-        (j.error ? "\n\n" + j.error : "") + (j.note ? "\n\n" + j.note : "");
-      irWarn(j.ok ? (j.dry_run ? "dry-run ok — nothing written"
-                                : "ECC patch applied — cold boot to activate")
-                  : (j.error || "apply FAILED — read the steps above"),
-             j.ok ? "okl" : "warn");
+      flashDone("ir-log", "ecc", {ok: j.ok,
+        title: j.ok ? (j.dry_run ? "Test run passed, nothing was written" : "The ECC setting was written") : "The ECC patch failed",
+        text: j.ok ? j.note : (j.error || "Read the output of the flash tool before you try again."),
+        facts: (j.steps || []).map(s => ["Step: " + s.step, s.rc === 0 ? "Finished" : "Failed (code " + s.rc + ")"]),
+        raw: (j.steps || []).map(s => "--- " + s.step + " ---\n" + s.output).join("\n")});
+      irWarn("");
     } finally { btn.disabled = false; }
   }
-  function eccResetMsg(target, j) {
-    let msg = `Reset the ECC error counters on ${target}?\n\n`;
-    if (j.counts) {
-      msg += `Lifetime errors now: ${j.counts["corrected.aggregate"]} corrected, ` +
-        `${j.counts["uncorrected.aggregate"]} uncorrected.\n\n`;
-    }
-    msg += `This only clears the count. It does not repair anything, and it erases the card's error history. If the errors were real, they will come back.\n\n`;
-    if (j.method === "driver") {
-      msg += `The NVIDIA driver does the reset. The old counts are saved first and the InfoROM is not flashed.`;
-    } else {
-      msg += `This writes the InfoROM, which has no second copy. A full backup is saved first and the result is read back. Do not cut the power. A full power-off is needed afterwards.`;
-    }
-    return msg;
+  function eccResetMsg(target) {
+    return `Reset the ECC error counters on ${target}?\n\n` +
+      `This only clears the count. It does not repair anything, and it erases the card's error history. If the errors were real, they will come back.\n\n` +
+      `The console writes the InfoROM twice: first without the ECC record, then with an empty one. The InfoROM has no second copy, and a bad write is very hard to repair. A full backup is saved first and both writes are read back.\n\n` +
+      `Do not cut the power. Restart the computer afterwards.`;
   }
   $("ir-eccreset").onclick = async () => {
     const btn = $("ir-eccreset"); btn.disabled = true;
@@ -11977,17 +11996,14 @@ LIVEBOOT = r"""
     try {
       const j = await jpost(route, {bdf: irGpu(), dry_run: true});
       if (j.error) { irWarn(j.error, "warn"); return; }
-      if (!confirm(eccResetMsg(irGpu(), j))) return;
-      $("ir-log").textContent = "resetting the ECC error counters…";
+      if (!confirm(eccResetMsg(irGpu()))) return;
+      flashWatch(); flashSay("ir-log", "Resetting the ECC error counters. Do not turn the computer off.");
       const r = await jpost(route, {bdf: irGpu(), confirm: true, patch_ids: $("ir-patchids").checked});
-      $("ir-log").textContent = [
-        r.error, r.note, r.output || r.output_tail,
-        r.before ? "before: " + JSON.stringify(r.before) : null,
-        r.after ? "after: " + JSON.stringify(r.after) : null,
-        r.record ? "saved: " + r.record : (r.original ? "saved: " + r.original : (r.backup ? "saved: " + (r.backup.path || r.backup) : null))
-      ].filter(x => x).join("\n\n");
-      irWarn(r.ok ? "ECC error counters are reset" : (r.error || "the reset FAILED — read the output above"),
-             r.ok ? "okl" : "warn");
+      flashDone("ir-log", "", {ok: r.ok, title: r.ok ? "The ECC error counters are reset" : "The ECC error counters were not reset",
+        text: r.ok ? r.note : (r.error || "Read the output of the tool before you try again."),
+        facts: [...(r.steps || []).map(x => [x.name, x.ok ? "Written and read back" : "Failed"]), ["Backup", r.original, 1]],
+        raw: r.output || r.output_tail});
+      irWarn("");
     } finally { btn.disabled = false; irRefresh(); }
   };
   irRefresh();
@@ -12436,7 +12452,7 @@ LIVEBOOT = r"""
       <div class="bacts stgo"><label>Refresh<select id="gmon-sel"><option value="1000" selected>every second</option><option value="2000">every 2 seconds</option><option value="5000">every 5 seconds</option><option value="10000">every 10 seconds</option><option value="0">off</option></select></label>
         <button class="btn" type="button" id="gmon-clear">Clear graphs</button></div></div></div>
     <div class="card" id="gpu-banner" style="margin-top:12px"><h3>Cards</h3>
-      <div class="gtwrap"><table class="gtab"><thead><tr><th>Card</th><th>Core</th><th>Hotspot</th><th>Memory</th><th>ECC errors</th><th>Power</th><th>Load</th><th>Memory used</th><th>Core / mem clock</th></tr></thead><tbody id="gt-rows"></tbody></table></div>
+      <div class="gtwrap"><table class="gtab"><thead><tr><th>Card</th><th title="Streaming multiprocessors and CUDA cores in use">SM / CUDA cores</th><th>Core</th><th>Hotspot</th><th title="Temperature of each memory stack. The hottest has a red border.">Memory stacks<div class="stk">${[..."ABCDEF"].map(x => `<span>${x}</span>`).join("")}</div></th><th>ECC errors</th><th>Power / load</th><th>Memory used</th><th>Clocks</th></tr></thead><tbody id="gt-rows"></tbody></table></div>
     </div>
     <div class="card" style="margin-top:12px"><h3>Live monitor <span class="note mono" id="gmon-card"></span></h3><div id="gmon"></div></div>
     <div class="card" style="margin-top:12px"><h3>Card details</h3><div id="gt-more"></div></div>
@@ -12477,17 +12493,26 @@ LIVEBOOT = r"""
     return (e.bad || e.rowsFail ? `<span class="tb hot">${e.bad} not corrected</span>` : e.badAll ? `<span class="tb warm">${e.badAll} not corrected</span>` : e.fixed ? `<span class="tb warm">${e.fixed} corrected</span>` : `<span class="tb cool">0</span>`) +
       (all || e.rowsPend ? `<div class="gtsub">` + (all ? `<span class="note">${all} lifetime</span>` : "") + (e.rowsPend ? ` <span class="warn">restart needed</span>` : "") + `</div>` : "");
   }
+  // every stack, the hottest one framed; the driver's single value (its
+  // hottest stack) stands in when the stacks cannot be read
+  const stkCell = (s, one) => {
+    const t = (s || []).map(x => x.temp).filter(x => x !== null), top = Math.max(...t);
+    if (!t.length) return tBadge(one, "memory");
+    return `<div class="stk">${s.map(x => { const on = x.state === "active", hot = on && x.temp === top;
+      return `<span${hot ? ` class="top"` : ``} title="Stack ${esc(x.stack)}${!on ? ": not in use on this card" : hot ? ": hottest" : ""}">` +
+        (on ? tBadge(x.temp, "memory") : `<span class="note">off</span>`) + `</span>`; }).join("")}</div>`;
+  };
   const gtShown = () => gtList.some(g => g.bdf === gtView) ? gtView
     : (gtList.find(g => g.bdf === selBdf()) || gtList[0] || {}).bdf || "";
   function gtCells(g) {
     const n = g.stats;
     const card = `<button class="gtbtn" type="button" data-bdf="${esc(g.bdf)}"><b class="mono">${esc(g.bdf)}</b>` +
       `<span class="gtsub" style="display:block">${esc((g.name || (g.ga100 ? "GA100 card" : "GPU")).replace(/^NVIDIA /, ""))}</span></button>`;
-    if (!n) return [card, `<span class="note">${g.driver ? "no reading" : "driver not loaded"}</span>`, "", "", "", "", "", "", ""];
-    return [card, tBadge(n["temperature.gpu"], "core"), tBadge(n["temperature.hotspot"], "hotspot"), tBadge(n["temperature.memory"], "memory"), eccCell(n),
-      `<span class="c-pow">${gtNum(n["power.draw"], " W")}</span>`, `<span class="c-load">${gtNum(n["utilization.gpu"], "%")}</span>`,
-      `<span class="c-mem">` + (+n["memory.used"] / 1024).toFixed(1) + " / " + gtNum(+n["memory.total"] / 1024, " GB") + `</span>`,
-      gtNum(n["clocks.sm"]) + " / " + gtNum(n["clocks.mem"], " MHz")];
+    if (!n) return [card, "", `<span class="note gtnone">${g.driver ? "no reading" : "driver not loaded"}</span>`, "", "", "", "", "", ""];
+    return [card, g.sm ? `${g.sm} SM<div class="gtsub note">${g.sm * 64} CUDA</div>` : "—", tBadge(n["temperature.gpu"], "core"), tBadge(n["temperature.hotspot"], "hotspot"), stkCell(g.stacks, n["temperature.memory"]), eccCell(n),
+      `<span class="c-pow">${gtNum(n["power.draw"], " W")}</span><div class="c-load">${gtNum(n["utilization.gpu"], "%")}</div>`,
+      `<span class="c-mem">` + (+n["memory.used"] / 1024).toFixed(1) + ` GB</span><div class="gtsub note">of ${gtNum(+n["memory.total"] / 1024, " GB")}</div>`,
+      `core ${gtNum(n["clocks.sm"], " MHz")}<div>mem ${gtNum(n["clocks.mem"], " MHz")}</div>`];
   }
   function gtPaint() {
     const body = $("gt-rows"); if (!body) return;
@@ -12689,7 +12714,7 @@ LIVEBOOT = r"""
     else {
       const bar = (g, k) => { const top = (r.max || {})[k], at = v => Math.min(100, v / top * 100).toFixed(1), was = o && o[g][k]; if (!top) return "";
         return `<span class="btrack"><b style="width:${at(r[g][k])}%"></b>${was && was <= top ? `<i style="left:${at(was)}%" title="Earlier run"></i>` : ""}</span>`; };
-      const share = k => { const top = (r.max || {})[k], v = r.gflops[k] || r.gbs[k]; return top ? Math.min(100, Math.round(v / top * 100)) + "% of limit" : ""; };
+      const share = k => { const top = (r.max || {})[k], v = r.gflops[k] || r.gbs[k]; return top ? Math.min(100, Math.round(v / top * 100)) + "% of limit" : "limit not known"; };
       h += `<div class="bgrid">` + BENCH.map(([title, g, list]) => { const [f, ...rest] = list.filter(([k]) => r[g][k] !== undefined); if (!f) return ""; const [v, u] = bNum(f[0], r[g][f[0]]);
         return `<div class="card" data-group="${g}"><h3>${title}</h3><div class="bbig" data-bench="${f[0]}">${v} <small>${u}</small></div><div class="bcap"><span>${f[1]}</span><span>${[share(f[0]), bDiff(r[g][f[0]], o && o[g][f[0]])].filter(Boolean).join(", ")}</span></div>${bar(g, f[0])}` +
           rest.map(([k, name]) => { const [w, x] = bNum(k, r[g][k]); return `<div class="brow" data-bench="${k}"><div><span>${name}</span><b class="v">${w} ${x}</b></div>${bar(g, k)}</div>`; }).join("") + `</div>`; }).join("") + `</div>` +
@@ -13072,14 +13097,15 @@ def build_html(payload, live):
         return (json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
                 .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
                 .replace("</", "<\\/"))
-    payload_json = _pjson(payload)
     # task 221b: the __ADVANCED__ recipe embed was removed — the master
     # burn plan renders from GET /api/master_plan (221a single source).
     # task 41: chain-1 FF field catalog for the page's per-die derivation —
     # the SAME FF_FIELDS the server's plane gate uses (service.py is the
     # single source; lazy import because service imports gui at module
     # level). Entries: [name, global_bit_start, width].
-    from .service import FF_FIELDS
+    from .service import FF_FIELDS, NEVER_WRITE
+    # a fixed list: shown whether or not the card can be read
+    payload_json = _pjson({"never_write": NEVER_WRITE, **payload})
     ffcatalog_json = _pjson(FF_FIELDS.get(1, []))
     return (HTML.replace("__PAYLOAD__", payload_json)
                 .replace("__FFCAT__", ffcatalog_json)

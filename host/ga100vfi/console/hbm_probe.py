@@ -248,6 +248,48 @@ def collect(rd, bdf, smi):
     }
 
 
+def read_stack_temps(rd):
+    """[{stack, state, temp}] with as few reads as possible: the first
+    memory controller that answers speaks for its stack. No writes."""
+    fbp_def, out = rd(OFF_FBP_DEF), []
+    for letter, (f0, f1) in STACKS:
+        temp, state = None, "defective" if (fbp_def >> f0 | fbp_def >> f1) & 1 \
+            else "harvested"
+        for f in sorted((2 * f0, 2 * f0 + 1, 2 * f1, 2 * f1 + 1)):
+            base = FBPA_UC_BASE + f * FBPA_UC_STRIDE
+            if rd(base + FBPA_UC_CFG1) & 0xFFFF0000 == 0xBADF0000:
+                continue
+            state, hi = "active", rd(base + FBPA_UC_DATA) >> 24
+            # bit 7 set: not a valid reading
+            temp = hi if 0 < hi < 0x80 else None
+            break
+        out.append({"stack": letter, "state": state, "temp": temp})
+    return out
+
+
+def read_sm_count(rd):
+    """Working SMs: each GPC word marks its missing TPCs, a TPC has 2 SMs.
+    None when any word is not a real reading."""
+    words = [rd(OFF_TPC_STATUS + 4 * i) for i in range(8)]
+    if any(w > 0xFF for w in words):
+        return None
+    return sum(8 - bin(w).count("1") for w in words) * 2
+
+
+def live_details(bdf):
+    """{stacks, sm}: memory temperature of every stack and the SM count, or
+    {} when the card cannot be read. Only call it while the driver runs: the
+    chip does not refresh the temperatures without it."""
+    try:
+        rd, _source, close = _reader_resource0(bdf)
+    except (OSError, ValueError):
+        return {}
+    try:
+        return {"stacks": read_stack_temps(rd), "sm": read_sm_count(rd)}
+    finally:
+        close()
+
+
 def hbm_info(bdf=None, sysfs_root="/sys/bus/pci/devices"):
     """GET /api/hbm payload. Tries gpcprobe (driver bound) then resource0.
 

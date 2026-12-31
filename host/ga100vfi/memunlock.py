@@ -86,25 +86,32 @@ static int (*pci_info)(void *, struct pci *);
 static unsigned card(const char *bdf)
 {
 	char path[96];
-	unsigned mhz = 0, c, k;
+	unsigned mhz = 0, c, k, i;
 	int fd;
 	volatile uint32_t *r;
 
 	snprintf(path, sizeof(path), "/sys/bus/pci/devices/%s/resource0", bdf);
 	fd = open(path, O_RDONLY | O_SYNC | O_CLOEXEC);
 	if (fd >= 0) {
-		r = mmap(0, 0x904000, PROT_READ, MAP_SHARED, fd, 0);
+		r = mmap(0, 0x960000, PROT_READ, MAP_SHARED, fd, 0);
 		close(fd);
 		if (r == MAP_FAILED)
 			return 0;
 		if (r[0] >> 20 == 0x170) {	/* GA100 only */
-			k = r[0x903c90 / 4];
-			c = r[0x903c98 / 4];
+			/* any of the 24 memory partitions can be off */
+			for (i = 0; i < 24; i++) {
+				c = r[(0x903c98 + i * 0x4000) / 4];
+				if (c && c != 0xffffffff && c >> 20 != 0xbad)
+					break;
+			}
+			i %= 24;
+			k = r[(0x903c90 + i * 0x4000) / 4];
+			c = r[(0x903c98 + i * 0x4000) / 4];
 			if (k != 0xffffffff && k >> 20 != 0xbad && (k & 0x20) &&
 			    c != 0xffffffff && c >> 20 != 0xbad)
 				mhz = (c >> 8 & 0xff) * 27;
 		}
-		munmap((void *)r, 0x904000);
+		munmap((void *)r, 0x960000);
 		return mhz;
 	}
 	snprintf(path, sizeof(path), "/run/ga100-memory-clock/%s", bdf);

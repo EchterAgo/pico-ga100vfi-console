@@ -1383,6 +1383,30 @@ def check_column_rir(rows, fields=ALL_COLUMN_FIELDS):
                     "RIR targets a selected native data/control bit; column programming is unsupported")
 
 
+def require_read_access(bar):
+    """Refuse a row read only when the fuse controller really is closed to us.
+
+    One mask (CTRL_PLM) guards FUSECTRL, FUSEADDR and EN_SW_OVERRIDE. Some
+    cards read below 0xFFFFFFFF there and still take commands, so a partly
+    closed mask is settled by a test: put another row number in FUSEADDR, read
+    it back, restore it. No command is issued. The burn checks do not use this.
+    """
+    mask = checked_read(bar, CTRL_PLM)
+    if mask == 0xFFFFFFFF:
+        return
+    closed = (f"The card is not accepting fuse reads (access mask {mask:#010x}). "
+              "Shut the computer down, switch the power supply off for a minute, "
+              "then start again: a restart alone does not reset the card")
+    require(mask & 1, closed)
+    wait_idle(bar)
+    saved = checked_read(bar, ADDR)
+    require(saved < ROW_COUNT, "Noncanonical FUSEADDR")
+    bar.write32(ADDR, saved ^ 1)
+    latched = checked_read(bar, ADDR) == saved ^ 1
+    bar.write32(ADDR, saved)
+    require(latched and checked_read(bar, ADDR) == saved, closed)
+
+
 def capture(bar, journal=None, label="initial"):
     before, after, passes = {}, {}, []
     stage = "identity"
@@ -1391,8 +1415,7 @@ def capture(bar, journal=None, label="initial"):
     try:
         bar.check_identity()
         stage = "controller_access"
-        require(checked_read(bar, CTRL_PLM) == 0xFFFFFFFF,
-                "FUSECTRL host access must already be open")
+        require_read_access(bar)
         boot_id = bar.boot_id()
         stage = "physical_mode"
         with physical_mode(bar):

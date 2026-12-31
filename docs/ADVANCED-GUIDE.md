@@ -127,6 +127,8 @@ card the whole time.
 ![Hunt settings](images/advanced-hunt.png)
 
 1. Check that **pico port** shows your Pico. If not, press **rescan**.
+   Flash a new Pico before you connect it to the card
+   ([user guide, part 1](USER-GUIDE.md#1-wire-the-pico-to-the-card)).
 2. Leave the settings as they are for the first hunt.
 3. Press **Start the hunt** and confirm. The card restarts at every attempt.
 4. When the window opens, go straight to [part 5](#5-burn-the-queue). The window
@@ -218,7 +220,7 @@ message about protected regions.
 |---|---|
 | **Save current InfoROM** | Makes a backup |
 | **InfoROM patch for ECC** | Turns ECC on. It does a test run first and stops if that fails. Do a cold restart afterwards |
-| **Reset ECC error counters** | Clears the counters. It does not repair memory. The old values are saved first |
+| **Reset ECC error counters** | Clears the lifetime error counters. It does not repair memory. The driver must be unloaded. It saves a backup, writes the InfoROM twice and reads it back each time. Restart the computer afterwards |
 | **Flash selected InfoROM** | Writes a file you chose, usually a backup of the same card |
 
 Do the cold restart after a VBIOS flash before you turn on ECC.
