@@ -39,26 +39,28 @@ any time.
 | **GPU Info** | [Watch temperatures, power and errors](USER-GUIDE.md#watch-the-card) |
 | **Overclock** | [Change core, power and memory clock](USER-GUIDE.md#overclock) |
 | **Benchmark** | [Measure the card](USER-GUIDE.md#run-a-benchmark) |
+| **Stress test** | [Check that the card is stable](USER-GUIDE.md#run-a-stress-test) |
 | **HBM Topology** | See the state of each memory stack |
+| **System log** | [Find errors and warnings](USER-GUIDE.md#look-in-the-system-log) |
 
 The buttons at the top work from every tab:
 
 - **Saved dumps** opens earlier scans.
-- **Support bundle** downloads the logs for a problem report. It contains your
-  card's serial number.
+- **Support bundle** downloads everything needed for a [problem
+  report](USER-GUIDE.md#get-help). It contains serial numbers and names.
 - **Activity** lists everything the console has done and how it ended.
 - **Cold reboot** turns the computer off for at least 60 seconds and on again.
 
 **Several cards?** Choose the card before you do anything else, and check its
-serial number under **Target** in the **Glitch & Burn** tab.
+serial number at the top of the **Glitch & Burn** tab.
 
 ---
 
 ## 2. Read your card
 
-Open **Fuse Explorer** and press **Run full dump** in the side panel. A dump is a full scan of the
-fuses. It changes nothing. Unload the NVIDIA driver first, and do not scan while
-another tool is using the card.
+Open **Fuse Explorer** and press **Run full dump** in the side panel. A dump is
+a full scan of the fuses. It changes nothing. Unload the NVIDIA driver first, and
+do not scan while another tool is using the card.
 
 ![Fuse Explorer with a stock card](images/advanced-explorer.png)
 
@@ -73,8 +75,8 @@ another tool is using the card.
 - **Red** parts are defective. They can never be used, and the plan leaves them
   off.
 
-The number to compare is **SM after unlock**. It is the most your card can
-reach.
+The figures at the top belong to the state you chose. The one to compare is **SM
+after unlock**. It is the most your card can reach.
 
 **Saved dumps** shows an old scan without touching the card. Burning is locked
 while you look at one. Press **Back to current** to return.
@@ -230,8 +232,9 @@ stays the same.
 ## 7. Look at the memory stacks
 
 **HBM Topology** shows the memory stacks around the chip, with the state and
-temperature of each one. It only reads, so you can open it while the card is
-working.
+temperature of each one, and the PCIe link and load of the card. It only reads,
+so you can open it while the card is working. Temperatures appear while the
+NVIDIA driver is loaded.
 
 ![Memory stacks of a working 80 GB card](images/advanced-hbm.png)
 

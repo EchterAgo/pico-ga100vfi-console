@@ -3,7 +3,7 @@
 
 ROM overrides are small records the NVIDIA driver applies to its own copy of
 the VBIOS while loading. Nothing is flashed. They open the core offset range
-and lower the minimum power limit. Each record names the VBIOS version it is
+and widen the power limit range. Each record names the VBIOS version it is
 for, and the driver ignores it on any other.
 
 The memory clock is a PLL in the card. The card accepts a new value only when
@@ -38,6 +38,14 @@ RECORDS = {
         "9200a000032beb030041070803ff00850287806001480387805101e805e8057a015703870059011b001bc006001b03878042011c021c0287001b001bc00600040004000100df0287802401",
         "9200a00003ff2304000186"],
 }
+# The board entry of the VBIOS power table (BIT 'P' pointer 0x2c, format as in
+# the Linux nouveau driver, power_budget.c) holds the lowest, default and
+# highest limit in mW. The records above keep the highest at 300 W. A higher
+# choice changes only that value, and the checksum bytes so the sum still fits.
+# The table's other limits (slot, power inputs, 378 W) are left alone.
+POWER_STOCK, POWER_CHOICES = 300, (300, 325, 350)
+CHECKSUM_AT = "ff230400"
+OPTION_MAX = 1024           # Linux refuses a longer module option
 FW_NAME = "ga100-console"
 FW_DIR = "/lib/firmware/nvidia/" + FW_NAME
 CONF = "/etc/modprobe.d/ga100-console-overrides.conf"
@@ -307,14 +315,42 @@ def driver_records():
     return m.group(1) if m else ""
 
 
-def option_text(cards):
+def records(rom, watts=POWER_STOCK):
+    """The records for one VBIOS with this highest power limit."""
+    out = [bytearray.fromhex(h) for h in RECORDS[rom]]
+    top = struct.pack("<I", watts * 1000)
+    change = sum(top) - sum(out[0][-4:])
+    out[0][-4:] = top
+    for r in out:
+        if r[5:9].hex() == CHECKSUM_AT:
+            r[-1] = (r[-1] - change) & 0xFF
+    return [bytes(r) for r in out]
+
+
+def record_name(rom, watts, i):
+    """Short, because every card's names share one length-limited option. The
+    limit is in the name so the loaded driver shows which one it was given."""
+    return f"{rom.split('.')[2]}{watts}{i}.bin"
+
+
+def option_text(cards, watts=POWER_STOCK):
     """cards: {bdf: vbios}. One mapping per card, all in a single option."""
     out = ""
     for bdf, rom in sorted(cards.items()):
         out += f"pci={bdf};" + "".join(
-            f"romOverride{i:02X}={FW_NAME}/{rom}-{i:02X}.bin;"
+            f"romOverride{i:02X}={FW_NAME}/{record_name(rom, watts, i)};"
             for i in range(len(RECORDS[rom])))
     return out
+
+
+def power_choice(text, bdf):
+    """The highest power limit the records in an option text give a card.
+    Files from before release 2.1 have no number and mean 300 W."""
+    m = re.search(rf"pci={re.escape(bdf)};romOverride00=[^;]*/([^;/]+);", text)
+    if not m:
+        return None
+    n = re.fullmatch(r"\w\w(\d{3})0\.bin", m.group(1))
+    return int(n.group(1)) if n else POWER_STOCK
 
 
 def other_option():
@@ -358,9 +394,12 @@ def _rebuild_image():
         + out.strip()[-300:]
 
 
-def install(cards, log=lambda m: None):
+def install(cards, log=lambda m: None, watts=POWER_STOCK):
     """Install the overrides for {bdf: vbios}. They apply when the driver
     next loads. Any failure puts the previous files back."""
+    if watts not in POWER_CHOICES:
+        raise OcError("the highest power limit must be one of "
+                      + ", ".join(map(str, POWER_CHOICES)) + " W")
     cards = {b: r for b, r in cards.items() if r in RECORDS}
     if not cards:
         raise OcError("no card here has a VBIOS these overrides are made for")
@@ -368,14 +407,18 @@ def install(cards, log=lambda m: None):
     if other:
         raise OcError(f"{other} already sets this driver option; remove that "
                       "line first")
+    option = option_text(cards, watts)
+    if len(option) > OPTION_MAX:
+        raise OcError(f"{len(cards)} cards are too many for one driver "
+                      "option; nothing was changed")
     before = _read(CONF, None)
     early = _early_driver()
     try:
         for rom in set(cards.values()):
-            for i, h in enumerate(RECORDS[rom]):
-                _write(f"{FW_DIR}/{rom}-{i:02X}.bin", bytes.fromhex(h))
+            for i, r in enumerate(records(rom, watts)):
+                _write(f"{FW_DIR}/{record_name(rom, watts, i)}", r)
         _write(CONF, "# written by the fuse console; remove it there\n"
-               f'options nvidia {OPTION}="{option_text(cards)}"\n')
+               f'options nvidia {OPTION}="{option}"\n')
         if early is not False:
             if os.path.isdir("/etc/initramfs-tools/hooks"):
                 _write(HOOK, '#!/bin/sh\n[ "$1" = prereqs ] && exit 0\n'
@@ -397,6 +440,10 @@ def install(cards, log=lambda m: None):
         if early is not False:
             _rebuild_image()
         raise e if isinstance(e, OcError) else OcError(str(e))
+    for p in glob.glob(FW_DIR + "/*.bin"):      # from an earlier choice
+        if os.path.basename(p) not in option:
+            with contextlib.suppress(OSError):
+                os.remove(p)
     return sorted(cards)
 
 
@@ -447,6 +494,14 @@ def read_card(nv, bdf):
     o = out["offset"]
     out["overrides"] = ("on" if o and o["max"] > 0 else
                         "waiting" if bdf in installed_for() else "off")
+    want = power_choice(_read(CONF), bdf)
+    given = power_choice(driver_records(), bdf)
+    top = (out["power_range"] or [0, 0])[1]
+    out["power_top"] = want
+    if out["overrides"] == "on" and want and given and want != given:
+        out["overrides"] = "waiting"
+    out["power_refused"] = bool(out["overrides"] == "on" and given
+                                and top < given)
     return out
 
 
@@ -456,20 +511,25 @@ def check_core(card, offset, clock, power):
         raise OcError("the core offset needs the ROM overrides first")
     if not 0 <= offset <= min(MAX_OFFSET, o["max"] if o else 0):
         raise OcError(f"the core offset must be 0 to {MAX_OFFSET} MHz")
-    if clock and not MIN_CLOCK <= clock <= (card["core_max"] or 1410):
+    # the driver's highest clock moves with the offset now in use
+    now = card["core_max"] or 1410
+    top = max(now, now - (o["cur"] if o else 0) + offset)
+    if clock and not MIN_CLOCK <= clock <= top:
         raise OcError(f"the highest core clock must be {MIN_CLOCK} to "
-                      f"{card['core_max'] or 1410} MHz")
+                      f"{top} MHz with this offset")
     if p and not p[0] <= power <= p[1]:
         raise OcError(f"the power limit must be {p[0]} to {p[1]} W")
 
 
 def apply_core(nv, bdf, offset, clock, power):
-    """Clock limit and power first, the offset last; a refused offset puts
-    the old one back."""
+    """Clock limit and power first, then the offset; a refused offset puts
+    the old one back. A clock limit that needs the new offset is set to
+    today's highest first and raised once the offset is on."""
     card = read_card(nv, bdf)
     check_core(card, offset, clock, power)
     h = nv.card(bdf)
-    nv.set_clock(h, clock)
+    now = card["core_max"] or 1410
+    nv.set_clock(h, min(clock, now))
     nv.set_power(h, power)
     if card["offset"] and card["offset"]["cur"] != offset:
         try:
@@ -478,6 +538,8 @@ def apply_core(nv, bdf, offset, clock, power):
             with contextlib.suppress(OcError):
                 nv.set_offset(h, card["offset"]["cur"])
             raise
+    if clock > now:
+        nv.set_clock(h, clock)
 
 
 def reset_core(nv, bdf):

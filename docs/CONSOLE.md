@@ -38,7 +38,9 @@ The [Advanced mode guide](ADVANCED-GUIDE.md) shows how to use them.
 | GPU Info | All GPUs, live monitor, ECC errors, full report |
 | Overclock | ROM overrides, memory clock unlock, core, power and memory clock |
 | Benchmark | Speed test and history |
+| Stress test | Memory test and full load test, with history |
 | HBM Topology | Memory stacks and their state |
+| System log | Messages of the kernel, driver and services, from this and earlier startups |
 
 While the NVIDIA driver is using a card, the live fuse view is paused, because
 reading those registers can hang the card.
@@ -81,6 +83,20 @@ has Linux detect the card again. Upstream bridge windows are reopened as needed.
 Several cards are handled together and get the same size. The register resets at
 power-off, so the startup job repeats this before the driver attaches.
 
+**Stress tests.** Both use the OpenCL that comes with the NVIDIA driver and run in
+a separate process. The memory test writes address-based values, reads them
+twice, and reverses every bit on the next pass. One block is written once and
+only read afterwards. The full load test gives every work group the same sums, so
+all answers must match. New ECC errors fail either test. A test stops when the
+core or memory reaches its highest allowed temperature. The last 20 results of
+each card are kept.
+
+**Highest power limit.** The board entry of the VBIOS power table holds the
+lowest, default and highest limit. The ROM overrides set the lowest to 100 W and
+the highest to 300, 325 or 350 W, and correct the checksum. The default stays at
+300 W, and the table's other limits are not changed. The table format is
+described in the Linux nouveau driver.
+
 **Memory clock unlock.** The source and NVIDIA's files are downloaded and
 compared with fixed checksums before anything is installed. The module runs
 from the memory window startup job, before the driver, and only on cards with
@@ -98,10 +114,32 @@ value from the card's real setting. NVIDIA's files are not changed.
 | `dumps/sn-<serial>/` | Fuse scans. `stock.json` is the first scan and is never overwritten |
 | `vbios-backups/`, `inforom-backups/` | Backups made before flashing |
 | `burn_journal.jsonl` | Every burn and flash step |
-| `overclock_*.json` | Presets, applied settings, action log and benchmark results |
+| `overclock_*.json` | Presets, applied settings, action log, benchmark and stress test results |
+| `console.log`, `user_actions.log`, `campaign.log` | What the console did, what you asked for, and every hunt attempt |
 
 These files contain card serial numbers. Remove them before you publish
 anything.
+
+## Support bundle
+
+`GET /api/support_bundle` returns one `tar.gz`. Collecting it only reads. A part
+that cannot be collected is listed under `missing` in `manifest.json`, and the
+rest still arrives.
+
+| In the file | Contents |
+|---|---|
+| `manifest.json` | Version, card, list of files, and what is missing |
+| `computer.txt` | Linux version, mainboard and BIOS version, PCI devices, address space, link errors |
+| `driver.txt` | Modules, driver options, startup jobs, ROM override records, full `nvidia-smi -q` |
+| `system-log/` | Warnings, GPU and driver messages, and console messages of this startup and the two before it |
+| `dumps/` | The stock scan of each card in the computer and the five newest scans |
+| `burn-log.jsonl`, `campaign.log`, `last-*.json` | Burn, hunt and check history |
+| `overclock*.json` | Current settings, presets, actions, benchmark and stress test results |
+| `*-backups/` | The logs of the newest flashes |
+| `state-folder.txt` | Every file in the state folder, with checksums of the backups |
+
+VBIOS and InfoROM files are not included. `nvidia-smi` is not run while the
+driver is unloaded, because it would load it.
 
 ## Web API
 
@@ -124,7 +162,8 @@ change something need `"confirm": true`.
 | `POST /api/vbios/backup`, `/api/vbios/flash` | VBIOS tools |
 | `POST /api/inforom/backup`, `/api/inforom/ecc` | InfoROM tools |
 | `GET /api/flash/status` | Flash progress |
-| `GET`, `POST /api/oc` | Overclocking, memory clock unlock and benchmark |
+| `GET`, `POST /api/oc` | Overclocking, memory clock unlock, benchmark and stress tests |
+| `GET /api/syslog` | System log: `level` 3, 4 or 7, `source`, `boot`, `find`, `count` |
 | `POST /api/system/reboot` | Cold restart |
 | `GET /api/support_bundle`, `/api/full_report/zip` | Downloads |
 

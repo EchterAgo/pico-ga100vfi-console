@@ -163,6 +163,7 @@ HTML = r"""<!DOCTYPE html>
      touches the border; 'available' is the only accented word (hashes
      stay muted like every other token) */
   #upd-pill { padding: 4px 14px; }
+  @media (max-width: 700px) { .topbadge { white-space: normal; } .topbar > div { min-width: 0; max-width: 100%; } }
   .updbest { color: var(--accent); font-weight: 600; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
 
@@ -513,7 +514,7 @@ HTML = r"""<!DOCTYPE html>
   .oclane { display:grid; grid-template-columns:90px 1fr 80px; gap:10px; align-items:center; margin-top:8px; font-size:12.5px; } .oclane span:last-child { text-align:right; font-variant-numeric:tabular-nums; }
   .oclane i { display:block; height:7px; border-radius:4px; background:var(--border); overflow:hidden; } .oclane i b { display:block; height:100%; background:var(--accent); }
   .ocfacts { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:12px; margin-top:16px; } .ocfacts b { display:block; font-size:19px; font-weight:500; font-variant-numeric:tabular-nums; }
-  .ocf { display:grid; grid-template-columns:repeat(auto-fit,minmax(105px,1fr)); gap:8px; margin:8px 0; } .ocf label { font-size:12px; color:var(--muted-foreground); } .ocf input { width:100%; box-sizing:border-box; margin-top:3px; }
+  .ocf { display:grid; grid-template-columns:repeat(auto-fit,minmax(105px,1fr)); gap:8px; margin:8px 0; } .ocf label { display:flex; flex-direction:column; justify-content:flex-end; gap:4px; font-size:12px; color:var(--muted-foreground); } .ocf #oc-watts { max-width:200px; } .ocf select { width:100%; height:30px; box-sizing:border-box; } .ocf input { height:30px; } .ocf input { width:100%; box-sizing:border-box; margin-top:3px; }
   .bhead { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px 24px; } .bhead > div:first-child { min-width:0; }
   .bname { font-size:20px; font-weight:600; line-height:1.25; overflow-wrap:anywhere; } .bhead .note { font-size:12.5px; }
   .bacts { display:flex; flex-wrap:wrap; gap:8px; } .btn.bgo { background:var(--accent); border-color:var(--accent); color:#04121c; font-weight:600; padding:9px 18px; } .btn.bgo:hover { filter:brightness(1.08); background:var(--accent); } .btn.bgo:focus-visible { outline:2px solid var(--foreground); outline-offset:2px; }
@@ -528,10 +529,48 @@ HTML = r"""<!DOCTYPE html>
   .bcond { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; } @media (max-width:700px) { .bcond { grid-template-columns:repeat(2,minmax(0,1fr)); } } .bcond b { display:block; font-size:16px; font-weight:500; font-variant-numeric:tabular-nums; } .bcond span { font-size:12px; color:var(--muted-foreground); }
   .bwarn { margin-top:12px; padding:10px 12px; border:1px solid var(--bad); border-radius:6px; color:var(--bad); font-size:12.5px; }
   .bempty { padding:36px 16px; text-align:center; color:var(--muted-foreground); font-size:13px; } .bempty b { display:block; margin-bottom:4px; font-size:15px; color:var(--foreground); }
+  #tab-syslog, #tab-oc, #tab-bench, #tab-stress, #tab-gpu, #tab-drivers, #tab-explorer, #tab-hbm { container-type:inline-size; }
+  .tiles, .cols { display:grid; gap:12px; margin-top:12px; align-items:stretch; } .tiles { grid-template-columns:repeat(4,minmax(0,1fr)); } .cols.two { grid-template-columns:repeat(2,minmax(0,1fr)); } .cols.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .tiles .bbig { font-size:32px; overflow-wrap:anywhere; } .tiles .bcap { margin-bottom:0; } .tiles .bcap span { overflow-wrap:anywhere; } .cols > .card { min-width:0; display:flex; flex-direction:column; } .cols > .card > .mbtnrow:last-child { margin-top:auto; padding-top:12px; }
+  .gtab.still tbody tr { cursor:default; } .gtab.still td { vertical-align:top; } .gtab.still td.wide { width:100%; min-width:220px; white-space:normal; overflow-wrap:anywhere; } .gtab summary { cursor:pointer; } .slv.g { background:rgba(63,185,80,.16); color:var(--ok); }
+  .gtab details, #tab-gpu details, #tab-stress details { border:0; background:none; padding:0; margin:0; } .gtab summary, #tab-gpu summary, #tab-stress summary { padding:0; font-weight:400; font-size:12.5px; color:var(--foreground); } #tab-gpu summary, #tab-stress summary { color:var(--muted-foreground); }
+  #tab-explorer > .card, #tab-explorer > details, #dumpwrap > .card { margin-top:12px; } #dumpwrap > .card:first-child { margin-top:0; } #tab-explorer .verdict { font-size:12.5px; }
+  #tab-explorer .stline { border:0; padding:0; } #tab-explorer .legend { margin:0 0 12px; } #tab-explorer .scroll { margin-top:10px; }
+  .how { border:0; background:none; padding:0; margin:12px 0 0; } .how > summary { font-weight:400; font-size:12.5px; } .how > div { margin-top:6px; font-size:12px; line-height:1.5; color:var(--muted-foreground); max-width:95ch; }
+  .units { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:6px; } .units + .units { margin-top:10px; } .units .unit { min-width:0; margin:0; }
+  .hdie { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr); gap:12px; } .hcol { display:grid; gap:12px; grid-auto-rows:1fr; align-content:stretch; }
+  .hst { border:1px solid var(--st); border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:2px; min-width:0; } .hst .top { display:flex; justify-content:space-between; align-items:center; gap:8px; } .hst .top b { font-size:13.5px; color:var(--st); }
+  .hst .big { font-size:26px; font-weight:300; line-height:1.2; font-variant-numeric:tabular-nums; } .hst .big small { font-size:13px; color:var(--muted-foreground); } .hst .sub { font-size:12px; color:var(--muted-foreground); } .hst .sub i { font-style:normal; color:var(--bad); }
+  .hchip { border:1px solid var(--border); border-radius:8px; padding:12px; display:flex; flex-direction:column; min-width:0; } .hchip > div:first-child { display:flex; justify-content:space-between; font-size:13px; margin-bottom:10px; } .hgpcs { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:8px; grid-auto-rows:1fr; }
+  .hgpc { border:1px solid var(--border); border-radius:6px; padding:8px 10px; display:flex; flex-direction:column; justify-content:center; gap:6px; font-size:12px; min-width:0; } .hgpc > div:first-child { display:flex; justify-content:space-between; gap:6px; } .hgpc .cells { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:3px; } .hgpc .cells i { height:10px; border-radius:2px; background:var(--border); } .hgpc .cells i.on { background:var(--ok); } .hgpc .cells i.dead { background:var(--bad); }
+  @container (max-width:700px) { .units { grid-template-columns:repeat(4,minmax(0,1fr)); } .tpccells { flex:1 0 100%; } .tpccell { flex:1 1 0; width:auto; min-width:0; } .tpcstat { margin-left:0; } .hdie { grid-template-columns:repeat(2,minmax(0,1fr)); } .hdie .hchip { grid-column:1 / -1; order:-1; } }
+  /* no container-type here: it would trap fixed dialogs inside this tab */
+  #tab-glitch .field label { font-size:12px; letter-spacing:0; text-transform:none; color:var(--muted-foreground); } #tab-glitch .note { font-size:12px; line-height:1.5; }
+  #tab-glitch .gbgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(132px,1fr)); gap:10px 12px; margin:12px 0; } #tab-glitch .gbgrid .field:has(select) { grid-column:span 2; } #tab-glitch .gbgrid input, #tab-glitch .gbgrid select { width:100%; box-sizing:border-box; }
+  #tab-glitch input[type=number], #tab-glitch input[type=text], #tab-glitch select { height:30px; box-sizing:border-box; } #tab-glitch #gb-row { width:300px !important; max-width:100%; } #tab-glitch #cq-row { width:200px; } #tab-glitch #cq-value { width:170px !important; }
+  #tab-glitch .checkline { flex-wrap:wrap; }
+  #tab-glitch .gbmid { align-items:center; } #tab-glitch .gbmid:has(.field) { align-items:flex-end; } #tab-glitch .gbline { margin-top:14px; padding-top:14px; border-top:1px solid var(--border-soft); }
+  #tab-glitch .rules { margin:6px 0 0; font-size:12px; max-width:95ch; } #tag-legend > details { border:0; background:none; padding:0; margin:0; } #tag-legend summary { display:flex; align-items:center; gap:6px; } #tag-legend .tag { margin:3px 0; }
+  #tab-glitch .dangerstrip { font-size:12px; line-height:1.55; color:var(--foreground); }
+  .actrow { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 16px; align-items:center; } .actrow .mbtnrow { margin:0; display:flex; flex-wrap:wrap; gap:8px; } .actrow a.btn { text-decoration:none; } #drv-log:empty { display:none; } #drv-log { margin-top:12px; }
+  @container (max-width:900px) { .cols.three { grid-template-columns:minmax(0,1fr); } } @container (max-width:700px) { .tiles { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; } .tiles .bbig { font-size:26px; } .cols.two { grid-template-columns:minmax(0,1fr); } .actrow { grid-template-columns:minmax(0,1fr); } }
+  .slsum > button { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; text-align:left; font:inherit; color:inherit; cursor:pointer; transition:border-color .15s; } .slsum > button:hover { border-color:#3a4551; } .slsum > button[aria-pressed=true] { border-color:var(--accent); }
+  .slsum > button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; } .slsum .bcap { margin-bottom:0; } .slsum h3 { margin-bottom:10px; }
+  .slbar { display:grid; grid-template-columns:auto auto auto minmax(0,1fr); gap:10px 12px; align-items:end; } .slbar > label { display:flex; flex-direction:column; gap:4px; min-width:0; font-size:12px; color:var(--muted-foreground); }
+  .slbar select, .slbar input { box-sizing:border-box; width:100%; height:30px; margin:0; } .slbar input[type=search] { background:var(--bg-deep); border:1px solid var(--border); color:var(--foreground); border-radius:7px; padding:5px 10px; font-size:12px; } .slbar input[type=search]:focus { border-color:var(--accent); outline:none; box-shadow:0 0 0 3px rgba(76,194,255,.12); }
+  .slwrap { max-height:min(640px,68vh); margin-top:14px; } .gtab.sltab tbody tr { cursor:default; } .gtab.sltab td { padding:8px; vertical-align:top; } .gtab.sltab th { padding:7px 8px; } .sltab td.t, .sltab td.who { color:var(--muted-foreground); }
+  .gtab.sltab td.msg { width:100%; white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; line-height:1.5; } .gtab.sltab td.who { max-width:170px; overflow:hidden; text-overflow:ellipsis; } .gtab.sltab tr.slday td { padding:12px 8px 6px; font-size:12px; font-weight:600; color:var(--foreground); background:none; }
+  .slv { display:inline-block; min-width:52px; padding:1px 7px; border-radius:4px; text-align:center; font-size:11.5px; font-weight:600; color:var(--muted-foreground); background:var(--card-hi); } .slv.e { background:#b3261e; color:#fff; } .slv.w { background:rgba(210,153,34,.16); color:var(--warn); } .slx { margin-left:8px; color:var(--muted-foreground); white-space:nowrap; }
+  @container (max-width:700px) { .slsum { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; } .slsum > .card { padding:12px; } .slsum .bbig { font-size:26px; } .slsum .bcap { font-size:11.5px; } .slbar { grid-template-columns:repeat(2,minmax(0,1fr)); } .slbar .slfind { grid-column:1 / -1; } .sltab thead { display:none; } .sltab, .sltab tbody { display:block; } .sltab tr { display:flex; flex-wrap:wrap; gap:4px 10px; padding:8px 4px; border-bottom:1px solid var(--border); } .gtab.sltab td { padding:0; border:0; } .gtab.sltab td.msg { flex:1 0 100%; width:auto; min-width:0; } .gtab.sltab tr.slday { border:0; } }
+  .stpick { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:12px; }
+  .stpick button { text-align:left; padding:14px 16px; border:1px solid var(--border); border-radius:8px; background:none; color:var(--foreground); font:inherit; cursor:pointer; }
+  .stpick button b { display:block; font-size:15px; margin-bottom:4px; } .stpick button span { font-size:12.5px; color:var(--muted-foreground); }
+  .stpick button[aria-pressed=true] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); } .stpick button:disabled { cursor:default; opacity:.6; }
+  .stgo { display:flex; flex-wrap:wrap; gap:12px; align-items:center; } .stgo label { font-size:12.5px; color:var(--muted-foreground); } .stgo select { margin-left:8px; }
   .btab td.n, .btab th.n { text-align:right; } .btab td { padding:9px 8px; } .btab th { padding:7px 8px; }
   #tab-oc .mbtnrow { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
   .ocsec + .ocsec { border-top:1px solid var(--border); margin-top:14px; padding-top:14px; }
-  .gmgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:10px; margin:8px 0 4px; }
+  .gmgrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:0 0 8px; } .gmcell.dbl { grid-column:span 2; } @container (max-width:900px) { .gmgrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   .gmcell { border:1px solid var(--border); border-radius:6px; padding:8px 10px; min-width:0; }
   .gmhead { display:flex; justify-content:space-between; align-items:baseline; gap:8px; } .gmhead b { font-variant-numeric:tabular-nums; }
   .gmcell svg { display:block; width:100%; height:44px; margin:4px 0; } .gmcell polyline { fill:none; stroke:var(--gm, var(--accent)); stroke-width:1.5; vector-effect:non-scaling-stroke; }
@@ -1067,7 +1106,7 @@ HTML = r"""<!DOCTYPE html>
            title="Full expert console: all five tabs and the live status rail">Advanced</button>
       </span>
       <a class="topbadge" href="/api/support_bundle" style="text-decoration:none"
-         title="Download console logs + dumps + interpretation trace as one tar.gz — attach it when reporting an issue">Support bundle</a>
+         title="Download everything a support case needs as one file: console and system logs, card scans, overclock and test results, driver and computer details. It contains serial numbers and names. Passwords, wallets and tokens are masked.">Support bundle</a>
       <button class="topbadge" id="coldbootbtn" style="cursor:pointer;border:1px solid var(--border,#555);background:none;color:inherit;font:inherit"
          title="Full power-off 60 s then RTC re-power — the only true card cold cycle (a warm reboot keeps the card powered)">⏻ Cold reboot — power off &gt;= 60 s</button>
       <span class="topbadge" id="coldcycle" style="display:none"></span>
@@ -1104,8 +1143,12 @@ HTML = r"""<!DOCTYPE html>
             aria-selected="false" tabindex="-1" data-tab="oc">Overclock<small>core · power · memory clock</small></button>
     <button class="tab" role="tab" id="tabbtn-bench" aria-controls="tab-bench"
             aria-selected="false" tabindex="-1" data-tab="bench">Benchmark<small>compute · memory · PCIe</small></button>
+    <button class="tab" role="tab" id="tabbtn-stress" aria-controls="tab-stress"
+            aria-selected="false" tabindex="-1" data-tab="stress">Stress test<small>memory test · full load</small></button>
     <button class="tab" role="tab" id="tabbtn-hbm" aria-controls="tab-hbm"
             aria-selected="false" tabindex="-1" data-tab="hbm">HBM Topology<small>memory stacks</small></button>
+    <button class="tab" role="tab" id="tabbtn-syslog" aria-controls="tab-syslog"
+            aria-selected="false" tabindex="-1" data-tab="syslog">System log<small>errors · warnings · messages</small></button>
   </nav>
   <main class="content">
   <div id="newStatusStrip">
@@ -1145,57 +1188,52 @@ HTML = r"""<!DOCTYPE html>
   <div class="card verdict warnv" id="dumpsrc" style="display:none"></div>
   <div class="card verdict warnv" id="nodata" style="display:none"></div>
   <div id="dumpwrap">
-  <h2>Status</h2>
-  <div class="stline" id="status"></div>
-
-  <h2>Diagnosis</h2>
+  <div class="card"><div class="bhead"><div><div class="bname">Fuse Explorer</div><div class="note" id="x-sub">Which parts of the chip are on, off or defective</div></div>
+    <div class="bacts" id="statebtns" role="group" aria-label="State to show"></div></div></div>
   <div class="card verdict" id="verdict"></div>
+  <div class="tiles" id="x-tiles" style="display:none"></div>
 
-  <h2>Silicon topology — GPC / FBP floorsweep</h2>
-  <div class="flexline" id="statebtns"></div>
-  <div class="legend">
-    <span><i class="sw on"></i>active</span>
-    <span><i class="sw off"></i>floorswept (re-enableable)</span>
-    <span><i class="sw dead"></i>dead silicon · off</span>
-    <span><i class="sw deadon"></i>dead silicon · ENABLED (brick)</span>
-  </div>
-  <div class="card" id="topo"></div>
+  <div class="card"><h3>Chip parts</h3>
+    <div class="legend">
+      <span><i class="sw on"></i>on</span>
+      <span><i class="sw off"></i>off, healthy</span>
+      <span><i class="sw dead"></i>defective, off</span>
+      <span><i class="sw deadon"></i>defective, but switched on</span>
+    </div>
+    <div id="topo"></div></div>
 
-  <h2>TPC map — SM availability per GPC <span class="note">(8 TPC per GPC · 2 SM per TPC)</span></h2>
-  <div class="legend">
-    <span><i class="sw on"></i>enabled now</span>
-    <span><i class="sw off"></i>disabled · healthy (unlock headroom)</span>
-    <span><i class="sw dead"></i>defective silicon (never usable)</span>
-  </div>
-  <div class="card" id="tpcmap"></div>
+  <div class="card"><h3>Compute units</h3>
+    <div class="legend">
+      <span><i class="sw on"></i>on</span>
+      <span><i class="sw off"></i>off, healthy. Can be unlocked</span>
+      <span><i class="sw dead"></i>defective. Can never be used</span>
+      <span>Each box is 2 SM. Click a box for its registers.</span>
+    </div>
+    <div id="tpcmap"></div></div>
 
-  <h2>Feature inventory <span class="note">(physical fuse array + live option/CP/repair readouts decoded · read-only)</span></h2>
-  <div class="flexline">
-    <button class="topbadge" id="invbtn" style="cursor:pointer;border:1px solid var(--border,#555);background:none;color:inherit;font:inherit"
-            title="Decodes every unlockable feature from the fuse array. Reads BAR0 directly — the card must be unbound.">Refresh inventory</button>
-    <span class="note" id="invmeta"></span>
-  </div>
-  <div class="card" id="invwrap"><span class="note">Not loaded — press Refresh inventory (full fuse-array read, a few seconds; card must be unbound from the driver).</span></div>
+  <div class="card"><h3>Fuse status</h3><div class="stline" id="status"></div></div>
+
+  <div class="card"><h3>Feature inventory</h3>
+    <div class="actrow"><div class="note">Reads every fuse and lists each feature that can be unlocked. Nothing is changed. Unload the NVIDIA driver first. <span id="invmeta"></span></div>
+      <div class="mbtnrow"><button class="btn" type="button" id="invbtn">Refresh inventory</button></div></div>
+    <div id="invwrap" style="margin-top:10px"></div></div>
   </div><!-- /#dumpwrap: dimmed + labelled when the shown dump is not the present card -->
 
-  <h2>Shadow registers</h2>
-  <div class="scroll" id="shadow"></div>
+  <div class="card"><h3>Shadow registers</h3><div class="note">The values the chip loaded from its fuses at startup.</div>
+    <div class="scroll" id="shadow"></div></div>
 
-  <h2>Fuse rows (0–487)</h2>
-  <div class="flexline" id="rowbtns"></div>
-  <div class="flexline">
-    <input type="text" id="search" placeholder="search row # or hex value…">
-    <span class="note" id="rowcount"></span>
-  </div>
-  <div class="scroll" id="rowtable" tabindex="0" role="region"
-       aria-label="fuse rows — arrow keys move the active row, Enter selects"></div>
-  <div class="card" id="detail"></div>
+  <div class="card"><h3>Fuse rows (0–487)</h3>
+    <div class="flexline" style="margin:0"><span class="flexline" id="rowbtns" style="margin:0"></span>
+      <input type="text" id="search" placeholder="search row # or hex value…" aria-label="Search the fuse rows">
+      <span class="note" id="rowcount"></span></div>
+    <div class="scroll" id="rowtable" tabindex="0" role="region"
+         aria-label="fuse rows — arrow keys move the active row, Enter selects"></div>
+    <div id="detail"></div></div>
 
-  <h2>Interpretation log</h2>
-  <div class="card"><div id="interp"></div></div>
+  <div class="card"><h3>Interpretation log</h3><div id="interp" class="note"></div></div>
 
-  <details><summary>dmesg tail (GPU boot)</summary><pre id="dmesg"></pre></details>
-  <details><summary>Hex window — non-zero words in 0x820000–0x824400</summary>
+  <details><summary>Kernel messages from the card's startup</summary><pre id="dmesg"></pre></details>
+  <details><summary>Raw fuse registers, 0x820000 to 0x824400, without zeros</summary>
     <input type="text" id="hexsearch" placeholder="filter offset/value…" style="margin-top:6px">
     <div class="scroll" id="hextable" style="margin-top:6px"></div></details>
 
@@ -1217,8 +1255,14 @@ HTML = r"""<!DOCTYPE html>
   <section id="tab-bench" class="tabpane" role="tabpanel" aria-labelledby="tabbtn-bench">
     <div class="card"><div class="note">The benchmark is available in live mode.</div></div>
   </section>
+  <section id="tab-stress" class="tabpane" role="tabpanel" aria-labelledby="tabbtn-stress">
+    <div class="card"><div class="note">Stress tests are available in live mode.</div></div>
+  </section>
   <section id="tab-hbm" class="tabpane" role="tabpanel" aria-labelledby="tabbtn-hbm">
     <div class="card"><div class="note">HBM topology is available in live mode.</div></div>
+  </section>
+  <section id="tab-syslog" class="tabpane" role="tabpanel" aria-labelledby="tabbtn-syslog">
+    <div class="card"><div class="note">The system log is available in live mode.</div></div>
   </section>
   </main>
   <aside class="siderail" id="siderail">__LIVEBAR__</aside>
@@ -1610,30 +1654,47 @@ function renderVerdict() {
     return;
   }
   const zeroed = gpc === 0 && fbp === 0;
-  const html = zeroed
-    ? `<b class="bad">Floorsweep masks fully cleared — dead silicon enabled.</b><br>
+  const wrongOn = ((D.shadow.GPC_DEFECTIVE ?? 0) & ~gpc) || ((D.shadow.FBP_DEFECTIVE ?? 0) & ~fbp);
+  const html = zeroed || wrongOn
+    ? `<b class="bad">${wrongOn ? "A defective part is switched on." : "Every part is switched on, including any defective ones."}</b><br>
        If you burned GPC/FBP records: a bit-exact row readback does NOT mean the mask
        followed (verified twice on (1,19) FBP and (1,8) GPC). Check
        <span class="mono">STATUS_OPT_*</span>: if the chain didn't latch, the card
        boots trying to use dead units (GFW stalls at progress 0x1) and needs a
        corrective burn or is parked.`
-    : `<b class="ok">Floorsweep masks not zeroed — masks-cleared brick signature absent.</b>`;
-  el.classList.toggle("good", !zeroed);
+    : `<b class="ok">No defective part is switched on.</b>`;
+  el.classList.toggle("good", !zeroed && !wrongOn);
   uiPaint("verdict", el, html);
 }
 
 // topology ---------------------------------------------------------------
 let curState = "now";
-const STATES = { stock: "Stock state (this card's factory fuses)",
-                intended: "Intended (this card's defects)",
-                now: "NOW (live)" };
+const STATES = { stock: ["Stock state", "The card as it left the factory"],
+                intended: ["Intended", "The card with every healthy part switched on"],
+                now: ["NOW (live)", "The card as it is now"] };
+// Key figures, filled by renderTopo and renderTpc so they always match the maps.
+const XT = {mem: null, sm: null};
+function xTiles() {
+  const el = document.getElementById("x-tiles"), m = XT.mem, t = XT.sm;
+  if (!el) return;
+  uiDisp(el, m && t ? "" : "none");
+  if (!m || !t) return;
+  const tile = (n, v, note, cls) => `<div class="card"><h3>${n}</h3><div class="bbig ${cls || ""}">${v}</div><div class="bcap"><span>${note}</span></div></div>`;
+  const left = t.sm_max - t.sm_now;
+  uiPaint("x-tiles", el, tile({stock: "SM in stock state", intended: "SM intended", now: "SM now"}[curState], `${t.sm_now} <small>of 128</small>`, "compute units on") +
+    tile("SM after unlock", t.sm_max, left > 0 ? `${left} more can be unlocked` : "nothing left to unlock", "ok") +
+    (curState !== "now" ? tile("Memory partitions", `${m.on} <small>of 12</small>`, "partitions on")
+      : tile("Memory", m.gb === null ? "—" : `${m.gb} <small>GB</small>`, m.gb === null ? `<span title="${esc(m.tip)}">${m.why}</span>` : `${m.on} of 12 memory partitions on`)) +
+    tile("Defective", `${t.sm_def} <small>SM</small>`, "can never be used", t.sm_def ? "bad" : ""));
+  uiText(document.getElementById("x-sub"), STATES[curState][1]);
+}
 function renderStateBtns() {
   const sb = document.getElementById("statebtns");
-  sb.innerHTML = Object.entries(STATES).map(([k, l]) =>
-    `<button class="btn ${k === curState ? "on" : ""}" data-st="${k}">${l}</button>`).join("");
+  sb.innerHTML = Object.entries(STATES).map(([k, [l, tip]]) =>
+    `<button class="btn ${k === curState ? "on" : ""}" type="button" aria-pressed="${k === curState}" title="${tip}" data-st="${k}">${l}</button>`).join("");
   sb.querySelectorAll("button").forEach(b => b.onclick = () => {
     curState = b.dataset.st;
-    sb.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    sb.querySelectorAll("button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
     renderTopo();
     renderTpc();
     renderProposedBurns();
@@ -1663,13 +1724,13 @@ function renderTopo() {
   for (let i = 0; i < 8; i++) {
     const dead = (gpcDef >> i) & 1, dis = (gpcDis >> i) & 1;
     const cls = dead ? (dis ? "dead" : "deadon") : (dis ? "off" : "u-on");
-    const sub = dead ? (dis ? "dead · off" : "DEAD · ON!") : (dis ? "floorswept" : "active");
+    const sub = dead ? (dis ? "defective" : "ON!") : (dis ? "off" : "on");
     gpcHtml += unit(cls, "GPC" + i, sub, "gpc:" + i);
   }
   for (let i = 0; i < 12; i++) {
     const dead = (fbpDef >> i) & 1, dis = (fbpDis >> i) & 1;
     const cls = dead ? (dis ? "dead" : "deadon") : (dis ? "off" : "u-on");
-    const sub = dead ? (dis ? "dead · off" : "DUMMY · ON!") : (dis ? "floorswept" : "active");
+    const sub = dead ? (dis ? "defective" : "ON!") : (dis ? "off" : "on");
     fbpHtml += unit(cls, "FBP" + i, sub, "fbp:" + i);
   }
   const liveG = 8 - pop(gpcDis), liveF = 12 - pop(fbpDis);
@@ -1680,20 +1741,14 @@ function renderTopo() {
   // honest note, never as 0).
   const cap = (D && D.ceilings) || {};
   const perG = typeof cap.per_fbp_gb === "number" ? cap.per_fbp_gb : null;
-  const memTxt = perG !== null
-    ? `→ claims <b>${liveF * perG} GB</b> (real silicon ` +
-      `${(12 - pop(fbpDef)) * perG} GB; basis: ${esc(cap.mem_basis || "HBM strap decoded")})`
-    : `→ capacity <b>unknown</b> (${esc(cap.mem_note || "cannot determine: HBM strap not decoded — no per-FBP default exists")})`;
+  XT.mem = {on: liveF, gb: perG === null || curState !== "now" ? null : liveF * perG, why: "not included in this scan", tip: cap.mem_note || ""};
+  const wrong = (gpcDef & ~gpcDis) || (fbpDef & ~fbpDis);
   uiPaint("topo", document.getElementById("topo"),
-    `<div class="note" style="margin-bottom:4px">defective masks (real silicon): ` +
-    `GPC ${JSON.stringify(bitsOf(gpcDef))} · FBP ${JSON.stringify(bitsOf(fbpDef))}</div>` +
-    `<div>${gpcHtml}</div><div style="height:8px"></div><div>${fbpHtml}</div>` +
-    `<div class="statline">` +
-    `<span class="pill">GPCs booted: <b>${liveG}/8</b> (silicon max ${8 - pop(gpcDef)}/8)</span>` +
-    `<span class="pill">FBPs booted: <b>${liveF}/12</b> ${memTxt}</span></div>` +
-    (curState === "now" && (gpcDis === 0 || fbpDis === 0)
-      ? `<div class="note" style="margin-top:8px">Boxes with <b>ON!</b> on dead/dummy units ` +
-        `mean the card boots dead silicon (GFW hang at progress 0x1).</div>` : ""));
+    `<div class="units">${gpcHtml}</div><div class="units">${fbpHtml}</div>` +
+    (wrong ? `<div class="bad" style="margin-top:10px">Boxes marked <b>ON!</b> are defective but switched on. The card can hang at startup.</div>` : "") +
+    `<div class="note" style="margin-top:12px">GPC are the compute groups: ${liveG} of 8 on, ${8 - pop(gpcDef)} usable. FBP are the memory partitions: ${liveF} of 12 on, ${12 - pop(fbpDef)} usable.` +
+    (perG === null || curState !== "now" ? "" : ` Memory size from: ${esc(cap.mem_basis || "HBM strap decoded")}.`) + `</div>`);
+  xTiles();
 }
 
 // TPC map -----------------------------------------------------------------
@@ -1755,7 +1810,8 @@ function renderTpc() {
   const sh = D.shadow || {};
   if (sh.TPC_DEFECTIVE_GPC0 == null && sh.TPC_DISABLE_GPC0 == null &&
       sh.TPC_DISABLE_0 == null && !(D.tpc && D.tpc.totals.have_data)) {
-    uiPaint("tpcmap", el, `<span class="note">waiting for TPC register data…</span>`);
+    uiPaint("tpcmap", el, `<span class="note">Waiting for data from the card.</span>`);
+    XT.sm = null; xTiles();
     return;
   }
   const T = (D.tpc && D.tpc.totals && D.tpc.totals.have_data) ? D.tpc : computeTpc();
@@ -1796,9 +1852,9 @@ function renderTpc() {
     const tpcMax = gdead ? 0 : 8 - ndef;
     const smNow = gdis ? 0 : (8 - ndis) * 2;
     const recovSm = gdead ? 0 : recov * 2;
-    const gstate = gdead ? `<span class="gstate bad">GPC defective</span>`
-                 : gdis  ? `<span class="gstate warn">floorswept</span>`
-                         : `<span class="gstate ok">active</span>`;
+    const gstate = gdead ? `<span class="gstate bad">defective</span>`
+                 : gdis  ? `<span class="gstate warn">off</span>`
+                         : `<span class="gstate ok">on</span>`;
     let cells = "";
     for (let t = 0; t < 8; t++) {
       const d = (def >> t) & 1, z = (eff >> t) & 1;
@@ -1818,24 +1874,16 @@ function renderTpc() {
       `<div class="tpcstat">` +
         `SM now <b>${smNow}</b> · ` +
         `after unlock <b class="${tpcMax ? "ok" : "bad"}">${tpcMax * 2}</b> · ` +
-        `defective <b class="bad">${ndef * 2} SM</b>` +
-        (recovSm ? ` · <span class="warn">+${recovSm} recoverable</span>` : "") +
+        `defective <b class="${ndef ? "bad" : ""}">${ndef * 2}</b>` +
+        (recovSm ? ` · <span class="warn">${recovSm} can be unlocked</span>` : "") +
       `</div></div>`;
     tot.sm_now += smNow; tot.sm_max += tpcMax * 2;
     tot.tpc_def += ndef; tot.sm_def += ndef * 2;
     tot.tpc_recov += gdead ? 0 : recov; tot.sm_recov += recovSm;
   }
-  const stateTag = { stock: "STOCK (this card's factory fuses — first dump seen)",
-                     intended: "INTENDED (this card's defects — everything not dead runs)",
-                     now: "NOW (live registers)" }[curState];
-  html += `<div class="statline">` +
-    `<span class="pill">state: <b>${stateTag}</b></span>` +
-    `<span class="pill">SM now: <b>${tot.sm_now}</b></span>` +
-    `<span class="pill okl">SM after unlock (fuse ceiling): <b>${tot.sm_max}</b></span>` +
-    `<span class="pill badl">defective: <b>${tot.tpc_def} TPC / ${tot.sm_def} SM</b></span>` +
-    `<span class="pill warnl">unlock headroom: <b>${tot.tpc_recov} TPC / ${tot.sm_recov} SM</b></span>` +
-    `</div>` +
-    `<div class="note" style="margin-top:8px"><b>Card ${esc(D.serial || "?")} · ${esc(D.bdf || "?")}</b> — ` +
+  XT.sm = tot; xTiles();
+  html += `<details class="how"${(el.querySelector(".how") || {}).open ? " open" : ""}><summary>How this is read</summary>` +
+    `<div><b>Card ${esc(D.serial || "?")} · ${esc(D.bdf || "?")}.</b> ` +
     `defective bits are this card's own silicon and are ` +
     `identical in all three states. ` +
     (curState === "stock"
@@ -1856,7 +1904,7 @@ function renderTpc() {
           `headroom; floorswept GPCs count their whole healthy half.`) +
     ` Post-unlock ceiling = (8 − defective TPC) × 2 SM per non-defective GPC. Cells in a ` +
     `floorswept/dead GPC are dimmed: their health is shown, but they only run once the GPC ` +
-    `itself is enabled.</div>`;
+    `itself is enabled.</div></details>`;
   uiPaint("tpcmap", el, html);
 }
 
@@ -2330,10 +2378,11 @@ function renderShadow() {
   const sh = D.shadow || {};
   let html = "<table><tr><th>register</th><th>offset</th><th>value</th><th>bits set</th><th>meaning</th></tr>";
   for (const [k, [off, note]] of Object.entries(SHOFF)) {
-    const v = sh[k];
+    const v = sh[k], part = (/^(GPC|FBPA|FBP|NVLINK)_DISABLE$/.exec(k) || /^STATUS_OPT_(GPC|FBP)$/.exec(k) || [])[1];
+    const wrong = part && v != null && ((sh[part + "_DEFECTIVE"] ?? 0) & ~v) !== 0;
     html += `<tr data-key="shadow.${k}"><td class="mono">${k}</td>` +
       `<td class="mono note">0x${off.toString(16).toUpperCase().padStart(6, "0")}</td>` +
-      `<td class="mono ${v === 0 && /DISABLE|STATUS_OPT/.test(k) ? "bad" : ""}">${v == null ? "—" : fmt(v)}</td>` +
+      `<td class="mono ${wrong ? "bad" : ""}">${v == null ? "—" : fmt(v)}</td>` +
       `<td class="mono">{${bitsOf(v).join(",")}}</td><td class="note">${note}</td></tr>`;
   }
   for (let i = 0; i < 8; i++) {
@@ -2489,7 +2538,7 @@ function renderDetail(r) {
 
 function renderInterp() {
   uiPaint("interp", document.getElementById("interp"), (D.interpretation || [])
-    .map(l => `<div style="margin:2px 0">• ${esc(l)}</div>`).join(""));
+    .map(l => `<div style="margin:2px 0">• ${esc(l)}</div>`).join("") || "No notes for this scan.");
 }
 function renderDmesg() {
   const hl = l => /GFW|GfwBoot|RmInitAdapter|failed|ERROR/i.test(l);
@@ -3604,9 +3653,9 @@ function winPanel(tech) {
   if (!tech) return h;
   const cards = (W.st && W.st.cards) || [];
   return h + (cards.length
-    ? `<table class="pbtable" style="margin-top:8px"><thead><tr><th>Card</th><th>Window size</th><th>Address</th><th>Driver</th></tr></thead><tbody>` +
-      cards.map(c => `<tr><td class="mono">${esc(c.bdf)}</td><td>${esc(c.size_text || "not readable")}</td><td class="${c.problem ? "bad" : "ok"}">${c.problem ? "missing" : "assigned"}</td><td>${esc(c.driver || "none")}</td></tr>`).join("") + `</tbody></table>` +
-      `<div class="mbtnrow" style="margin-top:8px"><span class="note">Startup job: ${W.st.startup ? "on" : "off"}</span>` +
+    ? `<div class="gtwrap"><table class="gtab still"><thead><tr><th>Card</th><th>Window size</th><th>Address</th><th>Driver</th></tr></thead><tbody>` +
+      cards.map(c => `<tr><td class="mono">${esc(c.bdf)}</td><td>${esc(c.size_text || "not readable")}</td><td><span class="slv ${c.problem ? "e" : "g"}">${c.problem ? "missing" : "assigned"}</span></td><td>${esc(c.driver || "none")}</td></tr>`).join("") + `</tbody></table></div>` +
+      `<div class="actrow" style="margin-top:12px"><div class="note"><b>Startup job: ${W.st.startup ? "on" : "off"}</b>. It sets the window again after every power-on.</div>` +
       `<button class="btn" data-gact="${W.st.startup ? "winoff" : "winon"}" type="button">${W.st.startup ? "Turn off the startup job" : "Turn on the startup job"}</button></div>`
     : `<div class="note">No GA100 card found.</div>`);
 }
@@ -7618,7 +7667,7 @@ fetchStock();
 wireRowBtns();
 renderAll();
 const initialTab = (location.hash || "").replace("#", "");
-if (["glitch", "drivers", "gpu", "oc", "bench", "hbm"].includes(initialTab)) switchTab(initialTab);
+if (["glitch", "drivers", "gpu", "oc", "bench", "stress", "hbm", "syslog"].includes(initialTab)) switchTab(initialTab);
 
 // Frozen tab bar: publish the sticky container's height as --sticktop so the
 // sticky side rails park below it instead of overlapping. Feature-checked —
@@ -8240,7 +8289,7 @@ LIVEBOOT = r"""
     if (!el) return;
     const r = D.readouts;
     if (!r || (!r.GFW_BOOT && !r.FEAT_READOUT_1)) {
-      uiPaint("t51-readouts", el, "awaiting first live poll (/api/live readouts)…"); return;
+      uiPaint("t51-readouts", el, "Shown only while the NVIDIA driver is unloaded."); return;
     }
     const tile = (name, item, color) =>
       `<div class="card stat" style="border-color:${color}">` +
@@ -8521,56 +8570,39 @@ LIVEBOOT = r"""
 
   // ---------- Glitch & Burn pane ----------
   $("tab-glitch").innerHTML = `
-    <div class="card verdict" id="gb-brickwarn" style="margin-bottom:12px">
-      <b class="bad">⚠ Burns are permanent OTP writes — a wrong burn can BRICK
-      your GPU permanently. Verify with Preview first. No responsibility is
-      accepted by the developer.</b>
-    </div>
     <div class="card" id="gb-target">
-      <h3>Target</h3>
-      <div class="frow">
-        <div class="field"><label>GPU</label><select id="gb-gpu"><option>scanning…</option></select></div>
+      <div class="bhead"><div><div class="bname">Glitch &amp; Burn</div><div class="note">Plan, hunt, burn and flash</div></div>
+        <div class="bacts stgo"><label>Target<select id="gb-gpu"><option>scanning…</option></select></label>
         <span class="pill" id="gb-gpustate">checking…</span>
-        <span class="pill" id="gb-gpuserial">—</span>
-      </div>
+        <span class="pill" id="gb-gpuserial">—</span></div></div>
       <div class="verdict warnv" id="gb-follow" style="display:none;margin-top:8px"></div>
-      <div class="note" style="margin-top:6px">Standalone burns are only allowed on a
-      GPU currently in the <b>Goldilocks</b> state (DSOV=0, CRC=0x55, PLMs open) —
-      the campaign's burn-on-goldilocks mode creates that state on the selected GPU.</div>
+    </div>
+    <div class="card verdict" id="gb-brickwarn" style="margin-top:12px">
+      <b class="bad">Burning is permanent. A wrong burn can destroy your card, and there is no undo.</b>
+      <div class="note" style="margin-top:4px">You can burn only while the golden window of this card is open. The hunt opens it. Check every record before you burn. The developers accept no responsibility for damaged cards.</div>
     </div>
     <div class="card" id="gb-policy" style="margin-top:12px">
-      <h3>Burn placement policy</h3>
-      <ol class="rules">
-        <li><b>Never yolo ffcalc output.</b> Verify every record against your
-        card's own defect masks first — a blind burn bricks the card.</li>
-        <li><b>Burn only into blank rows</b> in the FF record region
-        (222–487 on a stock card; on THIS card the decoder window ends at
-        its bit5 IFF terminator — see the FF map. Rows above the boundary
-        are IFF boot-stream <b>instructions</b>: burning a record there
-        arms an instruction and bricks the card — the …075 loss) — never
-        touch the occupied boot records.</li>
-        <li><b>Keep a buffer after the last boot FF</b> so new records cannot
-        interfere with the boot FF chain.</li>
-        <li><b>Leave the tail empty for reverts.</b> A wrong value can only be
-        corrected by burning a <i>later</i> record (last record per block
-        wins) — mistakes consume rows.</li>
-        <li><b>Attempts are limited:</b> the safe zone holds only the rows in
-        the budget below, corrections included.</li>
-        <li><b>The SM reserve stays free</b> so you can re-disable SMs that
-        turn out to be actually bad after unlocking.</li>
-        <li><b>Never burn a value with bit 5 set</b> — that is the IFF
-        (invalidation) flag, not an FF record; a stray IFF can truncate the
-        whole FF pool. Refused on every burn path.</li>
-      </ol>
+      <h3>Fuse space</h3>
+      <div class="note" style="margin-bottom:10px">Every burn uses up free rows, and a used row can never be freed. The console places planned changes in the burn zone by itself.</div>
       <div class="card verdict warnv" id="policy-dump-banner" style="display:none;margin-bottom:8px"></div>
       <div class="ffmap" id="gb-ffmap"></div>
       <div class="frow" style="margin-top:8px">
         <span class="pill" id="gb-budget">scanning FF region…</span>
         <span class="pill" id="gb-rowhint">row —</span>
       </div>
+      <details class="how"><summary>Rules for records you enter yourself</summary><ol class="rules">
+        <li><b>Check every value</b> against the defective parts of your own card. A blind burn can destroy it.</li>
+        <li><b>Burn only into blank rows of the burn zone.</b> On a stock card the record area is rows 222 to 487. Rows above its end hold startup instructions, and a record burned there can destroy the card.</li>
+        <li><b>Leave the buffer after the last factory record free,</b> so new records cannot disturb the factory ones.</li>
+        <li><b>Leave the end of the zone free for corrections.</b> A wrong value can only be corrected by a later record, because the last record for a block wins.</li>
+        <li><b>The number of tries is limited</b> to the free rows shown above, corrections included.</li>
+        <li><b>Keep the SM reserve free,</b> so you can switch off units that turn out to be bad.</li>
+        <li><b>Never burn a value with bit 5 set.</b> It marks records as invalid and can cut off all records after it. The console refuses it.</li>
+      </ol></details>
     </div>
     <div class="card" id="gb-burn" style="margin-top:12px">
       <h3>Row probe (read-only)</h3>
+      <div class="note">Tests a single record without burning it.</div>
       <div class="frow">
         <div class="field"><label>target row</label><input type="number" id="gb-row" placeholder="row — pick from Fuse Explorer or FF audit" min="0" max="487" style="width:170px"></div>
         <div class="field"><label>value source</label>
@@ -8580,7 +8612,9 @@ LIVEBOOT = r"""
           </select></div>
         <div class="field" id="gb-typedwrap"><label>value (hex)</label><input type="text" id="gb-value" placeholder="0x…" class="mono" style="width:120px"></div>
         <div class="field" id="gb-dumpwrap" style="display:none"><label>source row in dump</label><input type="number" id="gb-srcrow" placeholder="first blank FF row (≥222)" min="0" max="487"></div>
-        <label class="checkline"><input type="checkbox" id="gb-mirror"> burn mirror row too <span class="note">(row N+1, even-aligned pair — OFF by default: the proven reference recipes burned ONE row per FF record; only enable if you specifically want the redundant pair)</span></label>
+        <label class="checkline"><input type="checkbox" id="gb-mirror"> burn mirror row too <span class="note">(the next row as well. Off by default, because the tested plans burned one row per record)</span></label>
+      </div>
+      <div class="frow">
         <button class="btn" id="gb-check">Check row &amp; guards</button>
         <button class="btn" id="gb-preview" title="read-only burn preview: FF decode, last-wins collision scan, partial-landing hazards — works any time (no window/arm/token; CMD_READ is gated by FUSECTRL_PLM, not EFP)">Preview burn (read-only)</button>
       </div>
@@ -8588,7 +8622,7 @@ LIVEBOOT = r"""
       <div id="gb-previewresult" class="note" style="margin-top:6px"></div>
       <div id="gb-checkresult" class="note"></div>
       <div class="frow" style="margin-top:10px">
-        <span class="note">To burn: queue this row (or use the Master burn plan) and use <b>Arm &amp; burn queue</b> below.</span>
+        <span class="note">To burn it, add it under <b>Burn queue</b> below.</span>
         <span class="pill warnl" id="gb-editwarn" style="display:none">payload edited — re-check</span>
       </div>
     </div>
@@ -8618,14 +8652,8 @@ LIVEBOOT = r"""
     </div>
     <div class="card" id="tag-legend" style="margin-top:12px">
       <details>
-        <summary style="cursor:pointer"><h3 style="display:inline">Tag legend — what every badge means</h3></summary>
-        <div class="note" style="margin-top:8px">Two independent axes: a
-        <b>TESTED</b> badge says the burn was <b>executed and the cards came
-        back working</b> (empirical safety). A <b>source</b> chip says
-        <b>where the word comes from</b> — this machine's own verified burn
-        record, a real card that survived the burn, the unlock guide, or
-        this card's own readings. Every badge listed here is one the plan
-        can actually show; hover any chip for its raw evidence token.</div>
+        <summary style="cursor:pointer"><h3 style="display:inline-flex;margin:0">What the labels mean</h3></summary>
+        <div class="note" style="margin-top:8px"><b>Status</b> says where a change stands on your card. <b>Confidence</b> says what is known about its value. Point at a label to see its source.</div>
         <div style="margin-top:8px">
           <span class="tag ready-tag">Ready to burn</span> <span class="note">not on this card yet; ready to queue — nothing has been written; the row shown is where it lands if you queue it.</span><br>
           <span class="tag queued-tag">Queued</span> <span class="note">already in the burn queue — the row shown is its allocated landing.</span><br>
@@ -8642,8 +8670,9 @@ LIVEBOOT = r"""
       </details>
     </div>
     <div class="card" id="gb-campaign" style="margin-top:12px">
-      <h3>Glitch campaign</h3>
-      <div class="frow">
+      <h3>Hunt</h3>
+      <div class="note">Sends short voltage dips until the lock of the card opens. Nothing permanent happens here. The card restarts at every attempt.</div>
+      <div class="gbgrid">
         <div class="field"><label>v_dip mV</label><input type="number" id="gc-vdip" value="354"></div>
         <div class="field"><label>pulses</label><input type="number" id="gc-pulses" value="3"></div>
         <div class="field"><label>pw µs</label><input type="number" id="gc-pw" value="198"></div>
@@ -8660,11 +8689,13 @@ LIVEBOOT = r"""
           </select></div>
         <div class="field"><label>adaptive v min mV</label><input type="number" id="gc-vmin" value="300"></div>
         <div class="field"><label>adaptive v max mV</label><input type="number" id="gc-vmax" value="380"></div>
+      </div>
+      <div class="frow gbmid">
         <label class="note" style="user-select:none" title="After the first 60 shots, the adaptive search gives regular turns to one short pulse: 82 µs, no delay, t_dip -58, v_restore 780, 312-356 mV, 4 s rest. A user reported it opens cards the three-pulse search does not."><input type="checkbox" id="gc-short" checked> also try short single pulses</label>
         <button class="btn" id="t51-lab-preset" title="The Lab / allspark claim: arming dip fires +50 us AFTER PEX_RST release, single pulse only. Our card's proven regime is 3 pulses at -60 us — this preset is for bounded A/B sweeps, not a replacement.">Lab in-window single-pulse (UNVERIFIED here)</button>
         <span class="note" id="t51-preset-note"></span>
       </div>
-      <div class="frow">
+      <div class="frow gbmid gbline">
         <div class="field"><label>pico port</label><select id="gc-port"><option>scanning…</option></select></div>
         <button class="btn" id="gc-ports-refresh" title="rescan serial ports">⟳ rescan</button>
         <button class="btn" id="gc-flash" title="Flash firmware into the Pico 2 from the console: sends 'b' to the selected port (firmware BOOTSEL reboot), waits for the RP2350 drive, writes the .uf2 stored on this host (firmware/build/pwmvid.uf2 — build it on a workstation and scp it over), then reads the firmware banner back and shows it. The board reboots into the new firmware by itself.">⚡ Flash Pico 2</button>
@@ -8675,6 +8706,8 @@ LIVEBOOT = r"""
             <option value="hold" selected>hold open — no revert (default)</option>
             <option value="revert">auto-revert VRM</option>
           </select></div>
+      </div>
+      <div class="frow gbmid gbline">
         <button class="btn go" id="gc-start">▶ Start the hunt</button>
         <button class="btn danger" id="gc-stop" disabled>■ Stop</button>
         <button class="btn" id="gc-revert" disabled title="hand PMBus control back — closes a held window without a cold boot">⟲ Revert VRM</button>
@@ -8687,8 +8720,8 @@ LIVEBOOT = r"""
     </div>
     <div class="card" id="gc-scope-card" style="margin-top:12px">
       <h3>Glitch hunt &amp; shots <span class="note" id="obs-note">no hunt yet</span></h3>
-      <div class="chips" id="obs-strip"><span class="note">No hunt yet — the observer fills from real campaign data the moment one runs.</span></div>
-      <div class="htiles" id="obs-kpis"><span class="note" id="obs-none">No hunt yet — start one above; every tile fills from real campaign data, nothing is pre-rendered as a zero.</span></div>
+      <div class="chips" id="obs-strip"><span class="note">The result of every attempt appears here.</span></div>
+      <div class="htiles" id="obs-kpis"><span class="note" id="obs-none">Start a hunt above to see it.</span></div>
       <div class="hchart" id="obs-chart-card" style="display:none"><div class="hchead"><b>Voltage and result of each shot</b><div class="hlegend" id="obs-legend"></div></div><div id="obs-chart"></div></div>
       <div id="obs-table-wrap" class="hscroll" style="display:none" tabindex="0" aria-label="Latest shots"></div>
       <div id="obs-adc-block" style="display:none">
@@ -8710,15 +8743,16 @@ LIVEBOOT = r"""
       </div>
     </div>
     <div class="card" id="gb-queue" style="margin-top:12px">
-      <h3>Burn queue — arm &amp; burn in one action <span class="note">(all queued records burn together in ONE Goldilocks window; <b>Arm &amp; burn queue</b> runs the arm gate and starts the burn campaign in ONE server call — no 120 s TTL race)</span></h3>
-      <div class="frow">
+      <h3>Burn queue</h3>
+      <div class="note"><b>The queue is what burns,</b> not the ticks in the plan. All records burn together in one open window.</div>
+      <div class="frow gbmid">
         <button class="btn danger" id="bq-armburn" disabled style="font-size:14px; padding:8px 18px">⚡ Arm &amp; burn queue (0)</button>
         <button class="btn" id="bq-check" title="read-only full-queue check (burn order, placement policy, RCHK repair-array gate, live row values, collisions) — a PASS unlocks Arm & burn for this EXACT queue for 5 minutes; any queue edit re-locks it">Check queue</button>
         <span class="pill" id="bq-window" title="authoritative burn-window verdict from the live register poll (/api/live window checks) — the campaign HELD chip shows this SAME state">burn window: …</span>
         <span class="note" id="bq-reason"></span>
       </div>
       <div id="queue-rows" class="queue-rows"></div>
-      <div class="frow" style="margin-top:8px; align-items:end">
+      <div class="frow gbline" style="align-items:end">
         <div class="field"><label>custom record — row</label>
           <input type="number" id="cq-row" placeholder="row — first free FF row" min="222" max="487"></div>
         <button class="btn" id="cq-firstfree" title="fill row with the first blank FF row (≥222) in the loaded dump">first free FF row</button>
@@ -8731,30 +8765,22 @@ LIVEBOOT = r"""
       <div id="cq-decode" class="note"></div>
     </div>
     <div class="card" id="vb-card" style="margin-top:12px">
-      <h3>VBIOS flash <span class="note">(post-DEVID phase — nvflash requires
-        the nvidia kernel <b>MODULES UNLOADED</b> (nvidia, nvidia_uvm,
-        nvidia_modeset, nvidia_drm — unbinding the device alone is not
-        enough); nvflash runs <code>--auto --overridesub --nopowerchk
-        --allowdowngrade</code> against the <b>selected GPU</b>
-        (<code>--pcisegbus</code>) — the subsystem-ID mismatch on a rebranded
-        card is <b>expected</b> and allowed by <code>--overridesub</code>.
-        A verified backup of the current VBIOS is always saved before a
-        flash.)</span></h3>
-      <div class="frow">
+      <h3>VBIOS flash</h3>
+      <div class="note">Writes a VBIOS file to the card. Unload the NVIDIA driver first. The console always saves and checks a backup of the current VBIOS before it flashes.</div>
+      <div class="frow gbmid">
         <label class="note" for="vb-gpu">target GPU</label>
         <select id="vb-gpu" title="nvflash targets this GPU (--pcisegbus); synced with the console-wide card selection"></select>
         <span class="pill" id="vb-driver">modules: …</span>
         <button class="btn danger" id="vb-unload" style="display:none">Unload nvidia modules</button>
         <span class="pill" id="vb-nvflash">nvflash: …</span>
       </div>
-      <div class="frow" style="margin-top:8px">
+      <div class="frow gbmid gbline">
         <button class="btn" id="vb-pick">📁 Choose ROM…</button>
         <span class="note" id="vb-rom">no ROM selected</span>
       </div>
-      <div class="frow" style="margin-top:8px">
+      <div class="frow gbmid">
         <button class="btn" id="vb-backup" title="nvflash --save into the state dir; verified non-empty and not all-00/FF">💾 Save current VBIOS</button>
-        <label class="checkline" title="optional — NOT required for this card's flash (owner, 2026-11-27); tick only if nvflash reports protected regions">run nvflash --protectoff first</label>
-        <input type="checkbox" id="vb-protectoff">
+        <label class="checkline" title="optional — NOT required for this card's flash (owner, 2026-11-27); tick only if nvflash reports protected regions"><input type="checkbox" id="vb-protectoff"> run nvflash --protectoff first</label>
         <button class="btn danger" id="vb-flash" disabled>⚡ Flash selected ROM</button>
         <button class="btn" id="vb-refresh" title="re-read driver state, nvflash, backups">⟳</button>
       </div>
@@ -8762,21 +8788,12 @@ LIVEBOOT = r"""
       <div class="note" id="vb-warn" style="margin-top:4px"></div>
       <div id="vb-live"></div><div class="logbox" id="vb-log" style="margin-top:8px">— vbios flash log —</div>
       <div class="note" id="vb-post" style="margin-top:6px"></div>
+      <details class="how"><summary>Technical details</summary><div>nvflash runs with <code>--auto --overridesub --nopowerchk --allowdowngrade</code> on the selected card only (<code>--pcisegbus</code>). After the device ID change the subsystem ID differs from the file. That is expected, and <code>--overridesub</code> allows it. All four driver modules must be unloaded: nvidia, nvidia_uvm, nvidia_modeset and nvidia_drm.</div></details>
     </div>
     <div class="card" id="ir-card" style="margin-top:12px">
-      <h3>InfoROM flash <span class="note">(nvflash <code>--saveinfo</code> /
-        <code>--auto --noconfirm --flashinforom</code> against the <b>selected
-        GPU</b>. Near-irreversible — no second bank. A backup is ALWAYS saved
-        and the card is READ BACK after the write: ok requires a
-        <b>byte-identical</b> readback. Device-id gate: an image whose ROM
-        object disagrees with the card (e.g. CMP InfoROM on an A100,
-        <code>0x20C2</code> vs <code>0x20B5</code>) is refused unless
-        <b>patch ids</b> is ticked — then the proven 2-byte identity patch
-        (byte 136 → card device low byte, u16 @140 → card
-        <code>subsystem_device</code> from sysfs; byte 140 is NOT a checksum)
-        is applied to a copy and THAT is flashed. Same module-unloaded guard
-        as the VBIOS flash.)</span></h3>
-      <div class="frow">
+      <h3>InfoROM flash</h3>
+      <div class="note">Writes the identity and ECC settings of the card. <b>A bad InfoROM is very hard to repair, because the card has no second copy.</b> Unload the NVIDIA driver first. The console always saves a backup, and reads the card back after the write.</div>
+      <div class="frow gbmid">
         <label class="note" for="ir-gpu">target GPU</label>
         <select id="ir-gpu" title="nvflash targets this GPU (--pcisegbus); synced with the console-wide card selection"></select>
         <span class="pill" id="ir-driver">modules: …</span>
@@ -8784,14 +8801,13 @@ LIVEBOOT = r"""
         <span class="pill" id="ir-nvflash">nvflash: …</span>
         <span class="pill" id="ir-ids">card ids: …</span>
       </div>
-      <div class="frow" style="margin-top:8px">
+      <div class="frow gbmid gbline">
         <button class="btn" id="ir-pick">📁 Choose InfoROM (.ifr)…</button>
         <span class="note" id="ir-file">no .ifr selected</span>
       </div>
-      <div class="frow" style="margin-top:8px">
+      <div class="frow gbmid">
         <button class="btn" id="ir-backup" title="nvflash --saveinfo into the state dir; verified non-empty and not all-00/FF">💾 Save current InfoROM</button>
-        <label class="checkline" title="apply the proven 2-byte identity patch to a COPY when the image device-id disagrees with the card">patch ids on mismatch</label>
-        <input type="checkbox" id="ir-patchids">
+        <label class="checkline" title="apply the proven 2-byte identity patch to a COPY when the image device-id disagrees with the card"><input type="checkbox" id="ir-patchids"> patch ids on mismatch</label>
         <button class="btn danger" id="ir-flash" disabled>⚡ Flash selected InfoROM</button>
         <button class="btn" id="ir-ecc" title="patch_inforom.py apply --enable-ecc (vendored, 0x20B5-patched): dry-run first, then flash; picks the backup dir in the browser">🔐 InfoROM patch for ECC</button>
         <button class="btn" id="ir-eccreset" title="clears the ECC error counters; repairs nothing; the old counts or a full InfoROM backup are saved first">Reset ECC error counters</button>
@@ -8801,18 +8817,18 @@ LIVEBOOT = r"""
       <div class="note" id="ir-warn" style="margin-top:4px"></div>
       <div id="ir-live"></div><div class="logbox" id="ir-log" style="margin-top:8px">— inforom flash log —</div>
       <div class="note" id="ir-post" style="margin-top:6px"></div>
+      <details class="how"><summary>Technical details</summary><div>nvflash runs with <code>--saveinfo</code> for the backup and <code>--auto --noconfirm --flashinforom</code> for the write, on the selected card only. The flash counts as done only when the card reads back byte-identical. A file made for another device ID is refused unless <b>patch ids on mismatch</b> is ticked. The console then changes the ID bytes in a copy (byte 136 and the 16-bit value at byte 140) and flashes the copy.</div></details>
     </div>
     <div class="card" id="t51-neverwrite" style="margin-top:12px">
-      <h3>Never-write reference <span class="note">(The Lab / allspark
-        community claims — read-only, never a burn gate)</span></h3>
+      <h3>Values that must never be written</h3>
+      <div class="note">Reports from other users. For reference only.</div>
       <div id="t51-neverwrite-body" class="note">awaiting first live poll
         (/api/live never_write)…</div>
     </div>
     <details class="card" id="t51-reset-cheat" style="margin-top:12px">
-      <summary>Reset semantics cheat sheet — FLR vs SBR vs cold power
-      cycle <span class="note">(provenance tagged per row)</span></summary>
-      <table style="margin-top:8px">
-        <tr><th>reset</th><th>clears</th><th>does NOT clear</th><th>provenance</th></tr>
+      <summary>What each kind of reset clears</summary>
+      <div class="gtwrap" style="margin-top:10px"><table class="gtab still">
+        <tr><th>Reset</th><th>Clears</th><th>Does not clear</th><th>Source</th></tr>
         <tr><td><b>FLR</b> (function level reset)</td>
           <td>little — the GFW-side state largely survives</td>
           <td>glitched fuse-latch state; FSP latch; XVE errors</td>
@@ -8821,30 +8837,21 @@ LIVEBOOT = r"""
           <td>HS write engine state; booter halts re-run from 0x15</td>
           <td>glitched fuse-latch state; FSP latch; XVE errors</td>
           <td><span class="pill warnl">The Lab · unverified here</span>
-            <span class="note">SBR has physically damaged a test card in our
-            history — PEX_RST is the reset path (AGENTS.md).</span></td></tr>
+            <div class="note">It has physically damaged a test card. Do not use it.</div></td></tr>
         <tr><td><b>cold power cycle</b> — PSU off AND unplugged</td>
           <td>glitched state, FSP latch, XVE errors</td>
           <td>burned fuses (OTP is permanent)</td>
           <td><span class="pill okl">verified here</span></td></tr>
-      </table>
-      <div class="note" style="margin-top:6px">An OS reboot is NONE of these —
-      it does not cold-cycle the card. <code>nvidia-smi -r</code> is
-      unsupported on this card <span class="pill okl">verified here</span>.
-      FLR/SBR row content is a community claim:
-      <span class="pill warnl">The Lab · unverified here</span>.</div>
+      </table></div>
+      <div class="note" style="margin-top:6px">A normal restart is none of these, because the card keeps its power.
+      <code>nvidia-smi -r</code> does not work on this card
+      <span class="pill okl">verified here</span></div>
     </details>
     <div class="dangerstrip">
-      Glitching dips NVVDD via the pico; burns are <b>irreversible OTP writes</b>.
-      Burn mode requires an armed token, a pure 0→1 payload, matching row state and a
-      live burn window on the target GPU — all verified again server-side
-      before CMD_WRITE; EFP/WDATA_PLM are opened at burn time by the SENSE_CTRL
-      arm sequence, never by the poller or the check.
-      FF records belong at rows 222–487 (chain=bits[4:0], iff=bit5, block=bits[15:6],
-      data=bits[31:16]); a bit-exact readback does NOT prove the shadow latch followed —
-      after any burn, watch STATUS_OPT_* on the Fuse Explorer tab.
-      The live poll stays safe during glitching (pure reads); avoid the full-dump
-      button while a campaign runs.
+      <b>Before each write</b> the console checks again that you confirmed the burn, that the value only adds bits,
+      that the row still holds what the plan expects, and that the window of this card is open.
+      <b>After a burn</b> do a cold restart, run a new full dump and compare it with your plan.
+      Do not run a full dump during a hunt.
     </div>`;
 
   let armToken = null, armExpiry = 0, payloadChecked = null;
@@ -11988,31 +11995,17 @@ LIVEBOOT = r"""
 
   // ---------- Drivers pane ----------
   $("tab-drivers").innerHTML = `
-    <div class="card">
-      <h3>Driver state</h3>
-      <div class="grid" id="drv-cards"></div>
-    </div>
-    <div class="card" style="margin-top:12px">
-      <h3>Actions</h3>
-      <div class="frow">
-        <button class="btn go" id="drv-load">Load nvidia</button>
-        <button class="btn danger" id="drv-unload">Unload nvidia stack</button>
-        <button class="btn danger" id="drv-blacklist">Blacklist nvidia + nouveau</button>
-        <button class="btn" id="drv-unblacklist">Remove blacklist</button>
-      </div>
-      <div class="note" style="margin-top:8px">Glitching needs the nvidia driver
-      unloaded and blacklisted (it re-locks the VRM and binds before you can inspect
-      BAR0). Blacklist here prevents autoload at boot but keeps manual modprobe
-      working — intentional, so you stay in control. Unload does nothing while a
-      program uses the card, and names it. Load attaches every card and checks that the
-      driver can use it.</div>
-      <div id="drv-log" class="logbox"></div>
-    </div>
-    <div class="card" style="margin-top:12px">
-      <h3>Memory window (BAR1)</h3>
+    <div class="card"><div class="bhead"><div><div class="bname">NVIDIA driver</div><div class="note" id="drv-sum">Loading…</div></div>
+      <div class="bacts"><button class="btn go" type="button" id="drv-load">Load nvidia</button><button class="btn danger" type="button" id="drv-unload">Unload nvidia stack</button></div></div>
+      <div id="drv-log" class="logbox" role="status"></div></div>
+    <div class="tiles" id="drv-cards"></div>
+    <div class="card" style="margin-top:12px"><h3>Memory window (BAR1)</h3>
       <div class="note">A card with the A100 VBIOS asks for up to 128 GB of address space at every power-on. If this computer has less room, the card gets no window and the driver cannot use it.</div>
-      <div id="drv-window" style="margin-top:8px"></div>
-    </div>`;
+      <div id="drv-window" style="margin-top:10px"></div></div>
+    <div class="card" style="margin-top:12px"><h3>Blacklist</h3>
+      <div class="actrow"><div class="note">The blacklist stops the driver from loading by itself at startup. Use it while you hunt and burn, because the driver must stay unloaded then. You can still load the driver here.</div>
+        <div class="mbtnrow"><button class="btn danger" type="button" id="drv-blacklist">Blacklist nvidia + nouveau</button><button class="btn" type="button" id="drv-unblacklist">Remove blacklist</button></div></div>
+      <div class="note" id="drv-other" style="margin-top:10px"></div></div>`;
   delete UI_HTML["drv-window"]; winPaint();
   $("tab-drivers").addEventListener("click", ev => {
     const b = ev.target.closest("[data-gact]"), op = b && {winfix: "fix", winon: "startup_on", winoff: "startup_off"}[b.dataset.gact];
@@ -12032,17 +12025,15 @@ LIVEBOOT = r"""
   async function renderDrivers() {
     try {
       const j = await jget("/api/driver");
-      const card = (k, v, cls) => `<div class="card stat"><div class="k">${k}</div>` +
-        `<div class="v mono ${cls || ""}" style="font-size:12px">${v}</div></div>`;
-      $("drv-cards").innerHTML =
-        card("bound driver", esc(j.bound || "none"), j.bound ? "ok" : "warn") +
-        card("driver version", esc(j.version || "—")) +
-        card("blacklist", j.blacklist_active ? "ACTIVE" : "inactive",
-             j.blacklist_active ? "warn" : "ok") +
-        card("loaded modules", esc((j.loaded || []).join(" ") || "none"));
-      if ((j.other_modprobe_d || []).length)
-        $("drv-log").textContent = "other modprobe.d entries:\n" +
-          j.other_modprobe_d.join("\n");
+      const mods = j.loaded || [], on = mods.includes("nvidia"), other = j.other_modprobe_d || [];
+      const card = (k, v, t, cls) => `<div class="card"><h3>${k}</h3><div class="bbig ${cls || ""}">${v}</div><div class="bcap"><span>${t}</span></div></div>`;
+      uiText($("drv-sum"), on ? "Loaded. Unload it before you hunt or burn." : "Not loaded. Load it to use the card.");
+      uiPaint("drv-cards", $("drv-cards"),
+        card("Driver", on ? "Loaded" : "Not loaded", j.bound ? `card in use by ${esc(j.bound)}` : "not attached to the card", on ? "ok" : "") +
+        card("Version", esc(j.version || "—"), "NVIDIA driver") +
+        card("Blacklist", j.blacklist_active ? "Active" : "Inactive", j.blacklist_active ? "the driver does not load at startup" : "not blocked by this console", j.blacklist_active ? "warn" : "") +
+        card("Modules", String(mods.length), esc(mods.join(", ") || "none loaded")));
+      uiText($("drv-other"), other.length ? `Other driver settings on this computer: ${other.join(", ")}` : "");
     } catch (e) {}
   }
   twoStep($("drv-unload"), "Unload nvidia stack", async () => {
@@ -12067,6 +12058,7 @@ LIVEBOOT = r"""
     $("drv-log").textContent = j.note || j.error || "done";
     renderDrivers();
   };
+  $("tabbtn-drivers").addEventListener("click", renderDrivers);
   $("coldbootbtn").onclick = () => coldReboot();
   // ---- feature inventory: read-only decode of the fuse array ----
   const INV_STATUS = {
@@ -12440,44 +12432,21 @@ LIVEBOOT = r"""
 
   // ---------- GPU pane ----------
   $("tab-gpu").innerHTML = `
-    <div class="card" id="gpu-banner">
-      <div class="flexline" style="margin:0 0 6px"><h3 style="margin:0">GPUs</h3><span class="note" id="gt-sum">loading…</span></div>
+    <div class="card"><div class="bhead"><div><div class="bname">GPU Info</div><div class="note" id="gt-sum">Loading…</div></div>
+      <div class="bacts stgo"><label>Refresh<select id="gmon-sel"><option value="1000" selected>every second</option><option value="2000">every 2 seconds</option><option value="5000">every 5 seconds</option><option value="10000">every 10 seconds</option><option value="0">off</option></select></label>
+        <button class="btn" type="button" id="gmon-clear">Clear graphs</button></div></div></div>
+    <div class="card" id="gpu-banner" style="margin-top:12px"><h3>Cards</h3>
       <div class="gtwrap"><table class="gtab"><thead><tr><th>Card</th><th>Core</th><th>Hotspot</th><th>Memory</th><th>ECC errors</th><th>Power</th><th>Load</th><th>Memory used</th><th>Core / mem clock</th></tr></thead><tbody id="gt-rows"></tbody></table></div>
-      <div id="gt-more" class="gtmore"></div>
     </div>
-    <div class="card" id="t51-gpu-readouts" style="margin-top:12px">
-      <h3>Allspark readouts <span class="note">(The Lab / allspark
-        community claims — read-only, never a burn gate)</span></h3>
-      <div id="t51-gpu-readouts-body" class="note">awaiting first live poll
-        (/api/live readouts)…</div>
-    </div>
-    <div class="card" style="margin-top:12px">
-      <div class="flexline" style="margin:0 0 6px 0">
-        <h3 style="margin:0">Live monitor <span class="note mono" id="gmon-card"></span></h3>
-        <span class="pill">refresh
-          <select id="gmon-sel">
-            <option value="1000" selected>1s</option>
-            <option value="2000">2s</option>
-            <option value="5000">5s</option>
-            <option value="10000">10s</option>
-            <option value="0">off</option>
-          </select></span>
-        <button class="btn" id="gmon-clear">clear</button>
-      </div>
-      <div id="gmon" class="gmon-grid"></div>
-    </div>
-    <!-- task 52: Advanced GPU-info gains the raw report manifest view
-         + the same save-forever download the Simple mode faces offer -->
+    <div class="card" style="margin-top:12px"><h3>Live monitor <span class="note mono" id="gmon-card"></span></h3><div id="gmon"></div></div>
+    <div class="card" style="margin-top:12px"><h3>Card details</h3><div id="gt-more"></div></div>
+    <div class="card" id="t51-gpu-readouts" style="margin-top:12px"><h3>Startup registers</h3>
+      <div id="t51-gpu-readouts-body" class="note">Shown only while the NVIDIA driver is unloaded.</div></div>
     <div class="card" style="margin-top:12px"><h3>Full unlock report</h3>
-      <div class="note">One save-forever file: stock state at first sight,
-        every burn with its VERIFY verdict, the whole debug trail.
-        if anything ever needs diagnosing, this one file tells the whole
-        story — nothing else is needed.</div>
-      <div class="mbtnrow" style="justify-content:flex-start;margin-top:6px">
-        <a class="btn" href="/api/full_report/zip${(typeof reportScopeQs === "function") ? reportScopeQs() : ""}">Save full report (keep this file forever)</a></div>
-      <details style="margin-top:6px"><summary class="note">raw manifest
-        (GET /api/full_report)</summary>
-        <pre id="gpu-fr-manifest" class="mono note" style="max-height:340px;overflow:auto">not fetched yet</pre></details>
+      <div class="actrow"><div class="note">One file with the card's factory state, every burn and its check, and the console's log. Keep it. It helps if the card ever needs a diagnosis. It contains the serial number.</div>
+        <div class="mbtnrow"><a class="btn" href="/api/full_report/zip${(typeof reportScopeQs === "function") ? reportScopeQs() : ""}">Download report</a></div></div>
+      <details style="margin-top:10px"><summary class="note">Show the report data</summary>
+        <pre id="gpu-fr-manifest" class="mono note" style="max-height:340px;overflow:auto">Not loaded yet.</pre></details>
     </div>`;
   // One row per card. Clicking a row only changes what this tab shows; the
   // card used for burns and flashes is chosen at the top of the page.
@@ -12538,11 +12507,11 @@ LIVEBOOT = r"""
       (st.some(eccOf) ? ` · ${st.map(eccOf).filter(Boolean).reduce((a, e) => a + e.fixed + e.bad, 0)} ECC errors since the driver loaded` : ""));
     const g = gtList.find(x => x.bdf === gtShown()), n = (g || {}).stats || {};
     const more = [["Driver", n["driver_version"] || (g && g.driver) || "not loaded"], ["Memory load", n["utilization.memory"] && gtNum(n["utilization.memory"], "%")],
-      ["Fan", n["fan.speed"] && gtNum(n["fan.speed"], "%")], ["Power state", n["pstate"]],
+      ["Fan", n["fan.speed"] && gtNum(n["fan.speed"], "%").replace("—", "")], ["Power state", n["pstate"]],
       ["Power limit", n["power.limit"] && gtNum(n["power.limit"], " W")], ["PCIe", n["pcie.link.gen.current"] && `Gen${gtNum(n["pcie.link.gen.current"])} x${gtNum(n["pcie.link.width.current"])}, up to Gen${gtNum(n["pcie.link.gen.max"])}`]].filter(x => x[1]);
     const link = gtInfo && gtInfo.bdf === gtShown() ? (gtInfo.link || []) : [];
-    uiPaint("gt-more", $("gt-more"), !g ? "" : `<b class="mono">${esc(g.bdf)}</b>` + more.map(([k, v]) => ` <span><span class="note">${k}</span> ${esc(v)}</span>`).join("") +
-      link.map(l => `<div class="mono note">${esc(l)}</div>`).join(""));
+    uiPaint("gt-more", $("gt-more"), !g ? "" : `<div class="bcond" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${more.map(([k, v]) => `<div><b>${esc(v)}</b><span>${k}</span></div>`).join("")}</div>` +
+      (link.length ? `<details class="note" style="margin-top:12px"><summary>PCIe link details</summary>${link.map(l => `<div class="mono">${esc(l)}</div>`).join("")}</details>` : ""));
     uiText($("gmon-card"), gtShown());
   }
   $("gt-rows").addEventListener("click", ev => {
@@ -12593,7 +12562,7 @@ LIVEBOOT = r"""
     ["Memory temperature", "mtemp", " °C", () => [20, 100], null, v => HEAT[heat(v, "memory")]]];
   function gmonEcc(e) {
     const row = (k, a, b) => `<div class="gmecc"><span class="note">${k}</span><span class="${a ? "warn" : "ok"}">${a} corrected</span><span class="${b ? "bad" : "ok"}">${b} not corrected</span></div>`;
-    return `<div class="gmcell"><div class="gmhead"><span class="note">ECC memory protection</span><b class="${e && e.on ? "ok" : "warn"}">${!e ? "—" : e.on ? "on" : "off"}</b></div>` +
+    return `<div class="gmcell dbl"><div class="gmhead"><span class="note">ECC memory protection</span><b class="${e && e.on ? "ok" : "warn"}">${!e ? "—" : e.on ? "on" : "off"}</b></div>` +
       (!e ? `<div class="note">This card does not report ECC.</div>` : (e.pend ? `<div class="warn">Changes after the next restart.</div>` : "") + (!e.on ? "" :
         row("Since driver load", e.fixed, e.bad) + row("Lifetime", e.fixedAll, e.badAll) +
         `<div class="note">${e.rows ? `${e.rows} bad memory row${e.rows === 1 ? "" : "s"} replaced with spares` : "No bad memory rows"}</div>` +
@@ -12620,8 +12589,8 @@ LIVEBOOT = r"""
     const sec = Math.round((gmonHist.length - 1) * (gmonMs() || 1000) / 1000);
     uiText($("gm-span"), sec < 60 ? `Last ${sec} seconds` : `Last ${Math.round(sec / 60)} minutes`);
     const apps = last.apps || [];
-    uiPaint("gm-procs", $("gm-procs"), apps.length ? `<table class="gtab gmproc"><thead><tr><th>Program</th><th>User</th><th>GPU memory</th><th>PID</th></tr></thead><tbody>` +
-      apps.map(a => `<tr><td class="mono">${esc(a.cmd)}</td><td>${esc(a.user)}</td><td>${esc(a.mem)} MiB</td><td>${esc(a.pid)}</td></tr>`).join("") + `</tbody></table>`
+    uiPaint("gm-procs", $("gm-procs"), apps.length ? `<div class="gtwrap" style="margin-top:10px"><table class="gtab still"><thead><tr><th>Program</th><th>User</th><th>GPU memory</th><th>PID</th></tr></thead><tbody>` +
+      apps.map(a => `<tr><td class="mono">${esc(a.cmd)}</td><td>${esc(a.user)}</td><td>${esc(a.mem)} MiB</td><td>${esc(a.pid)}</td></tr>`).join("") + `</tbody></table></div>`
       : `<div class="note">No program is using this GPU.</div>`);
   }
   async function gmonTick() {
@@ -12667,35 +12636,33 @@ LIVEBOOT = r"""
   $("tab-oc").innerHTML = `
     <div class="card" id="oc-note" style="display:none"></div>
     <div id="oc-main" style="display:none">
-      <div class="card" id="oc-over"></div>
-      <div class="card" id="oc-lock" style="margin-top:12px"></div>
-      <div class="ocgrid">
-        <div class="card" id="oc-now"></div>
-        <div class="card">
-          <div class="ocsec"><h3 style="margin:0">Core and power</h3>
-            <div class="ocf"><label>Core offset, MHz<input type="number" id="oc-offset" min="0" value="0"></label>
-              <label>Highest core clock, MHz<input type="number" id="oc-clock" min="0" value="0"></label>
-              <label>Power limit, W<input type="number" id="oc-power" value="0"></label></div>
-            <div class="note" id="oc-corenote"></div>
-            <div class="mbtnrow"><button class="btn go" type="button" data-oc="core">Apply</button><button class="btn" type="button" data-oc="core_reset">Back to normal</button></div></div>
-          <div class="ocsec"><h3 style="margin:0">Memory clock</h3>
-            <div class="ocf"><label>Target, MHz<select id="oc-mult"></select></label><label>Memory tests<input type="number" id="oc-sweeps" min="1" max="20" value="4"></label></div>
-            <div class="note" id="oc-memnote"></div>
-            <div class="mbtnrow"><button class="btn go" type="button" data-oc="memory">Test and apply</button><button class="btn" type="button" data-oc="memory_reset">Back to normal</button></div></div>
-          <div class="ocsec"><h3 style="margin:0">Presets and startup</h3><div id="oc-presets" class="mbtnrow" style="margin-top:8px"></div>
-            <div class="mbtnrow"><button class="btn" type="button" data-oc="preset_save">Save these values as a preset</button></div>
-            <div class="note" id="oc-startnote" style="margin-top:8px"></div>
-            <div class="mbtnrow"><button class="btn" type="button" data-oc="startup_on">Apply at every startup</button><button class="btn" type="button" data-oc="startup_off">Do not apply at startup</button></div></div>
-          <label class="note" id="oc-allrow" style="display:none;margin-top:12px"><input type="checkbox" id="oc-all"> Use these buttons for every card in the list</label>
-        </div>
+      <div class="card" id="oc-head"></div>
+      <div class="tiles" id="oc-now"></div>
+      <div class="cols two"><div class="card" id="oc-over"></div><div class="card" id="oc-lock"></div></div>
+      <div class="cols three">
+        <div class="card"><h3>Core and power</h3>
+          <div class="ocf"><label>Core offset, MHz<input type="number" id="oc-offset" min="0" value="0"></label>
+            <label>Highest core clock, MHz<input type="number" id="oc-clock" min="0" value="0"></label>
+            <label>Power limit, W<input type="number" id="oc-power" value="0"></label></div>
+          <div class="note" id="oc-corenote"></div>
+          <div class="mbtnrow"><button class="btn go" type="button" data-oc="core">Apply</button><button class="btn" type="button" data-oc="core_reset">Back to normal</button></div></div>
+        <div class="card"><h3>Memory clock</h3>
+          <div class="ocf"><label>Target, MHz<select id="oc-mult"></select></label><label>Memory tests<input type="number" id="oc-sweeps" min="1" max="20" value="4"></label></div>
+          <div class="note" id="oc-memnote"></div>
+          <div class="mbtnrow"><button class="btn go" type="button" data-oc="memory">Test and apply</button><button class="btn" type="button" data-oc="memory_reset">Back to normal</button></div></div>
+        <div class="card"><h3>Presets and startup</h3><div id="oc-presets" class="mbtnrow" style="margin:0 0 8px"></div>
+          <div class="mbtnrow" style="margin:0"><button class="btn" type="button" data-oc="preset_save">Save these values as a preset</button></div>
+          <div class="note" id="oc-startnote" style="margin-top:12px"></div>
+          <div class="mbtnrow"><button class="btn" type="button" data-oc="startup_on">Apply at every startup</button><button class="btn" type="button" data-oc="startup_off">Do not apply at startup</button></div></div>
       </div>
+      <label class="note" id="oc-allrow" style="display:none;margin-top:12px"><input type="checkbox" id="oc-all"> Use these buttons for every card in the list</label>
       <div class="card" id="oc-job" style="display:none;margin-top:12px" aria-live="polite"></div>
-      <div class="card" style="margin-top:12px"><h3 style="margin:0 0 6px">Cards</h3><div class="gtwrap"><table class="gtab"><thead><tr><th>Card</th><th>Core offset</th><th>Core</th><th>Power</th><th>Temp</th><th>Memory clock</th><th>Overrides</th><th>Startup</th></tr></thead><tbody id="oc-rows"></tbody></table></div></div>
-      <div class="card" style="margin-top:12px"><h3 style="margin:0 0 6px">Recent actions</h3><div id="oc-log"></div></div>
+      <div class="card" id="oc-cards" style="margin-top:12px"><h3>Cards</h3><div class="gtwrap"><table class="gtab"><thead><tr><th>Card</th><th>Core offset</th><th>Core</th><th>Power</th><th>Temp</th><th>Memory clock</th><th>Overrides</th><th>Startup</th></tr></thead><tbody id="oc-rows"></tbody></table></div></div>
+      <div class="card" style="margin-top:12px"><h3>Recent actions</h3><div class="gtwrap" tabindex="0" role="region" aria-label="Recent actions"><table class="gtab still"><thead><tr><th>Time</th><th>Action</th><th>Result</th><th>Details</th></tr></thead><tbody id="oc-log"></tbody></table></div></div>
     </div>`;
   const OC = {st: null, bdf: "", filled: "", busy: false};
   const OCSAY = {overrides_install: "Install ROM overrides", overrides_remove: "Remove ROM overrides", core: "Core and power", core_reset: "Core and power back to normal",
-    memory: "Memory clock", memory_reset: "Memory clock back to normal", memlock_install: "Install memory clock unlock", memlock_remove: "Remove memory clock unlock", benchmark: "Benchmark", startup_on: "Apply at startup", startup_off: "Do not apply at startup"};
+    memory: "Memory clock", memory_reset: "Memory clock back to normal", memlock_install: "Install memory clock unlock", memlock_remove: "Remove memory clock unlock", benchmark: "Benchmark", stress: "Stress test", startup_on: "Apply at startup", startup_off: "Do not apply at startup"};
   const ocCards = () => ((OC.st || {}).cards || []).filter(c => !c.error);
   const ocCard = () => ocCards().find(c => c.bdf === OC.bdf) || ocCards()[0];
   const ocStart = s => !s ? "off" : `+${s.offset} MHz, ${s.power} W` + (s.mult ? `, memory ${s.mult * OC.st.mhz} MHz` : "");
@@ -12737,8 +12704,47 @@ LIVEBOOT = r"""
     }
     uiPaint("bench", box, h);
   }
+  // ---------- Stress test tab: same cards, job and poll as Overclock ----------
+  const STK = {memory: ["Memory test", "Fills all free memory, reads it back twice and checks every value. Use it after a memory clock change."],
+    load: ["Full load test", "Loads the compute units and the memory together and checks every result. Use it to test the core offset, power and cooling."]};
+  const stTime = m => m < 60 ? m + (m === 1 ? " minute" : " minutes") : m / 60 + (m === 60 ? " hour" : " hours");
+  const stClock = t => [t / 3600, t / 60 % 60, t % 60].map(x => String(Math.floor(x)).padStart(2, "0")).slice(t >= 3600 ? 0 : 1).join(":");
+  const stBig = (k, v) => k === "memory" ? (v >= 1000 ? [(v / 1000).toFixed(1), "TB"] : [Math.round(v), "GB"]) : [Math.round(v).toLocaleString("en-US"), "trillion"];
+  const stHex = v => "0x" + (v >>> 0).toString(16).toUpperCase().padStart(8, "0");
+  function stressPaint() {
+    const s = OC.st; if (!s) return; const c = ocCard(), job = s.job || {}, box = $("tab-stress"), n = ocCards().length;
+    if (!c) { uiPaint("stress", box, `<div class="card"><div class="bempty"><b>No card to test</b>${esc(s.note || "Load the NVIDIA driver first.")}</div></div>`); return; }
+    const mine = job.op === "stress", run = mine && job.running, lock = job.running || OC.busy, v = run ? job.live : null;
+    const kind = (v && v.kind) || OC.kind || "memory", mins = s.stress_minutes || [5], min = mins.includes(OC.minutes) ? OC.minutes : mins.includes(5) ? 5 : mins[0];
+    const runs = ((s.stress || {})[c.serial] || []).slice().reverse(), r = runs[0], deg = x => x ? x + " °C" : "—";
+    const cell = (a, b, cls) => `<div><b${cls ? ` class="${cls}"` : ""}>${b}</b><span>${a}</span></div>`;
+    const ecc = e => !e || e[0] === null || e[0] === undefined ? "Off" : e[0] + (e[1] || 0) ? `${e[0]} fixed, ${e[1] || 0} lost` : "None", ebad = e => e && (e[0] || e[1]);
+    let h = `<div class="card"><div class="bhead"><div><div class="bname">${esc((c.name || "GPU").replace(/^NVIDIA /, ""))}</div><div class="note"><span class="mono">${esc(c.bdf)}</span>${r ? `, last tested ${esc(bWhen(r.t))}` : ""}</div></div><div class="bacts stgo">` +
+      (n > 1 ? `<select id="stress-card" aria-label="Card to test"${lock ? " disabled" : ""}>${ocCards().map(x => `<option value="${esc(x.bdf)}"${x === c ? " selected" : ""}>${esc(x.bdf)} ${esc((x.name || "").replace(/^NVIDIA /, ""))}</option>`).join("")}</select>` : "") +
+      (run ? `<button class="btn danger" type="button" id="stress-stop"${OC.stopping ? " disabled" : ""}>${OC.stopping ? "Stopping…" : "Stop test"}</button>`
+        : `<label>Time<select id="stress-min"${lock ? " disabled" : ""}>${mins.map(m => `<option value="${m}"${m === min ? " selected" : ""}>${stTime(m)}</option>`).join("")}</select></label><button class="btn bgo" type="button" id="stress-run"${lock ? " disabled" : ""}>Start test</button>`) + `</div></div>` +
+      (run ? `<div class="bprog" role="status"><div><span>${v ? STK[kind][0] + " running" : "Preparing the card"}</span><span>${v ? `${stClock(Math.min(v.t, v.of))} of ${stClock(v.of)}` : ""}</span></div><span class="btrack"><b style="width:${v ? Math.min(100, v.t / v.of * 100).toFixed(1) : 0}%"></b></span></div>` : "") +
+      (mine && !run && job.error && !(r && r.text && job.error.includes(r.text)) ? `<div class="bwarn">${esc(job.error)}</div>` : "") + `</div>` +
+      `<div class="card" style="margin-top:12px"><h3>Test</h3><div class="stpick">${Object.entries(STK).map(([k, [t, d]]) => `<button type="button" data-kind="${k}" aria-pressed="${k === kind}"${lock ? " disabled" : ""}><b>${t}</b><span>${d}</span></button>`).join("")}</div>` +
+      `<div class="note" style="margin-top:12px">Close programs that use the card first. The test stops by itself if the card gets too hot.</div></div>`;
+    if (v) { const [a, u] = stBig(kind, v.moved);
+      h += `<div class="bgrid"><div class="card"><h3>Errors</h3><div class="bbig ${v.errors ? "bad" : "ok"}" id="stress-errors">${v.errors.toLocaleString("en-US")}</div><div class="bcap"><span>wrong values so far</span></div></div>` +
+        `<div class="card"><h3>${kind === "memory" ? "Written and read" : "Calculations checked"}</h3><div class="bbig">${a} <small>${u}</small></div><div class="bcap"><span>${kind === "memory" ? `${v.gb} GB tested, ${v.passes} passes, ${Math.round(v.speed).toLocaleString("en-US")} GB/s` : `${v.speed} TFLOPS`}</span></div></div>` +
+        `<div class="card"><h3>Power</h3><div class="bbig">${v.power || "—"} <small>W</small></div><div class="bcap"><span>core clock ${v.clock || "—"} MHz</span></div></div></div>` +
+        `<div class="card" style="margin-top:12px"><div class="bcond">${cell("Core temperature", deg(v.temp))}${cell("Memory temperature", deg(v.mtemp))}${cell("Memory errors seen by ECC", ecc(v.ecc), ebad(v.ecc) ? "bad" : "")}${cell("Memory clock", c.mem ? c.mem.mhz + " MHz" : "—")}</div></div>`;
+    } else if (!run && r) { const t = r.top || {}, held = r.held || {};
+      h += `<div class="card" style="margin-top:12px"><h3>Last result</h3><div class="bbig ${r.good ? "ok" : r.good === false ? "bad" : "warn"}" id="stress-result">${r.good ? "Passed" : r.good === false ? "Failed" : "Stopped early"}</div><div class="bcap"><span>${esc(STK[r.kind][0])}, ${esc(bWhen(r.t))}: ${esc(r.text)}</span></div>` +
+        (r.good === false && !r.hot ? `<div class="bwarn">${r.kind === "memory" ? "Lower the memory clock and test again." : "Lower the core offset or the memory clock and test again."} If it also fails at normal clocks, the card may be faulty.</div>` : r.hot ? `<div class="bwarn">Improve the cooling or lower the power limit, then test again.</div>` : "") +
+        (r.failed ? "" : `<div class="bcond" style="margin-top:14px">${[["Time", stClock(r.seconds)], [r.kind === "memory" ? "Memory tested" : "Speed", r.kind === "memory" ? r.gb + " GB" : r.speed + " TFLOPS"], [r.kind === "memory" ? "Written and read" : "Calculations checked", stBig(r.kind, r.moved).join(" ")], ["Memory errors seen by ECC", ecc(r.ecc)],
+          ["Highest core temperature", deg(t.temp)], ["Highest memory temperature", deg(t.mtemp)], ["Highest power", t.power ? t.power + " W" : "—"], ["Clock lowered by", [held.power > 5 && `power, ${held.power}% of the time`, held.heat > 5 && `heat, ${held.heat}% of the time`].filter(Boolean).join("; ") || "nothing"]].map(([a, b]) => cell(a, esc(b))).join("")}</div>`) +
+        ((r.examples || []).length ? `<details class="note" style="margin-top:14px"><summary>Error details</summary><div>${r.kind === "memory" ? `${r.again} still wrong when read again. ${r.faded} in data that was written once and kept. ` : ""}${r.one_bit} with a single wrong bit.</div><div class="gtwrap"><table class="gtab btab"><thead><tr><th>Place</th><th>Expected</th><th>Found</th><th>When</th></tr></thead><tbody>${r.examples.map(e => `<tr class="mono"><td>${r.kind === "memory" ? (e.at / 1e9).toFixed(3) + " GB" : "result " + e.at / 4}</td><td>${stHex(e.want)}</td><td>${stHex(e.got)}</td><td>${esc(e.when)}</td></tr>`).join("")}</tbody></table></div></details>` : "") + `</div>`;
+    } else if (!run) h += `<div class="card" style="margin-top:12px"><div class="bempty"><b>No results yet</b>Start with 5 minutes. Use 2 hours before you rely on an overclock.</div></div>`;
+    if (runs.length) h += `<div class="card" style="margin-top:12px"><h3>History</h3><div class="gtwrap"><table class="gtab btab"><thead><tr><th>Run</th><th>Test</th><th>Result</th><th class="n">Time</th><th class="n">Core offset</th><th class="n">Memory clock</th><th class="n">Power limit</th><th class="n">Highest temp</th></tr></thead><tbody>` +
+      runs.map(x => `<tr><td>${esc(bWhen(x.t))}</td><td>${STK[x.kind][0]}</td><td><span class="slv ${x.good ? "g" : x.good === false ? "e" : "w"}">${x.good ? "Passed" : x.good === false ? "Failed" : "Stopped"}</span></td><td class="n">${x.seconds === undefined ? "—" : stClock(x.seconds)}</td><td class="n">${bOff(x)}</td><td class="n">${x.mem ? x.mem + " MHz" : "—"}</td><td class="n">${x.power_limit ? x.power_limit + " W" : "—"}</td><td class="n">${deg((x.top || {}).temp)}</td></tr>`).join("") + `</tbody></table></div></div>`;
+    uiPaint("stress", box, h);
+  }
   function ocPaint() {
-    const s = OC.st; if (!s) return; benchPaint();
+    const s = OC.st; if (!s) return; if (!(s.job || {}).running) OC.stopping = false; benchPaint(); stressPaint();
     const c = ocCard(), job = s.job || {};
     const errs = (s.cards || []).filter(x => x.error).map(x => `<div class="warn">${esc(x.bdf)}: ${esc(x.error)}</div>`).join("");
     uiPaint("oc-note", $("oc-note"), (s.note ? `<div>${esc(s.note)}</div>` : "") + errs); uiDisp($("oc-note"), s.note || errs ? "" : "none");
@@ -12747,14 +12753,18 @@ LIVEBOOT = r"""
     // overrides cover every supported card at once
     const fit = ocCards().filter(x => x.supported), on = fit.filter(x => x.overrides === "on").length, wait = fit.filter(x => x.overrides === "waiting").length;
     const btn = (op, t, cls) => `<button class="btn ${cls || ""}" type="button" data-oc="${op}"${lock ? " disabled" : ""}>${t}</button>`;
-    uiPaint("oc-over", $("oc-over"), `<h3 style="margin:0">ROM overrides</h3>` + (!fit.length
+    const pick = s.power_choices || [300], have = (fit.find(x => x.power_top) || {}).power_top || pick[0], want = pick.includes(OC.watts) ? OC.watts : have;
+    const highest = `<div class="ocf"><label>Highest power limit, W<select id="oc-watts"${lock ? " disabled" : ""}>${pick.map(w => `<option value="${w}"${w === want ? " selected" : ""}>${w}${w === pick[0] ? " (normal)" : ""}</option>`).join("")}</select></label></div>` +
+      (want > pick[0] ? `<div class="warn">Above 300 W the card and its power cable run hotter than NVIDIA planned for. Use strong airflow and a cable made for the load.</div>` : "");
+    const change = want !== have ? btn("overrides_install", `Change to ${want} W`, "go") : "", refused = fit.some(x => x.power_refused);
+    uiPaint("oc-over", $("oc-over"), `<h3>ROM overrides</h3>` + (!fit.length
       ? `<div>These overrides are made for VBIOS ${esc("92.00.A0.00.03")}. This card has ${esc(c.vbios || "an unknown version")}, so the core offset is not available.</div>`
-      : wait ? `<div><b class="warn">Installed, not active yet.</b> They start working when the driver next loads: restart the computer, or use Unload and then Load in the Drivers tab.</div><div class="mbtnrow">${btn("overrides_remove", "Remove")}</div>`
-      : on === fit.length ? `<div><b class="ok">Active on ${on === 1 ? "1 card" : on + " cards"}.</b> They open the core offset and lower the smallest power limit. The card's VBIOS chip is not changed.</div><div class="mbtnrow">${btn("overrides_remove", "Remove")}</div>`
-      : `<div>Needed for the core offset. The driver applies them to its own copy of the VBIOS while loading; the card's VBIOS chip is not changed.</div><div class="mbtnrow">${btn("overrides_install", fit.length === 1 ? "Install for this card" : `Install for ${fit.length} cards`, "go")}</div>`));
+      : wait ? `<div><b class="warn">Installed, not active yet.</b> They start working when the driver next loads: restart the computer, or use Unload and then Load in the Drivers tab.</div>${highest}<div class="mbtnrow">${change}${btn("overrides_remove", "Remove")}</div>`
+      : on === fit.length ? `<div><b class="ok">Active on ${on === 1 ? "1 card" : on + " cards"}.</b> They open the core offset and widen the power limit range. The card's VBIOS chip is not changed.</div>${refused ? `<div class="bad">The driver did not accept the higher power limit. The range it allows is shown under Core and power.</div>` : ""}${highest}<div class="mbtnrow">${change}${btn("overrides_remove", "Remove")}</div>`
+      : `<div>Needed for the core offset and a higher power limit. The driver applies them to its own copy of the VBIOS while loading; the card's VBIOS chip is not changed.</div>${highest}<div class="mbtnrow">${btn("overrides_install", fit.length === 1 ? "Install for this card" : `Install for ${fit.length} cards`, "go")}</div>`));
     const k = s.memlock || {state: "off", cards: [], obstacle: null}, can = ocCards().filter(x => k.cards.includes(x.bdf));
     const open = can.filter(x => x.mem && x.mem.writable).length, rm = btn("memlock_remove", "Remove"), again = btn("memlock_install", "Try again at the next restart");
-    uiPaint("oc-lock", $("oc-lock"), `<h3 style="margin:0">Memory clock unlock</h3>` + (k.state === "off"
+    uiPaint("oc-lock", $("oc-lock"), `<h3>Memory clock unlock</h3>` + (k.state === "off"
       ? (k.obstacle ? `<div>Not available: ${esc(k.obstacle)}.</div>`
         : `<div>Needed to change the memory clock. A kernel module opens the card's lock at every startup, before the driver starts. Fuses and the VBIOS chip are not changed.</div><div class="mbtnrow">${btn("memlock_install", "Install", "go")}</div>`) +
         (open ? `<div class="note">The lock is still open from this startup. Turning the power off closes it.</div>` : "")
@@ -12763,13 +12773,13 @@ LIVEBOOT = r"""
       : k.state === "failed" ? `<div><b class="bad">The lock was not opened:</b> ${esc(k.why)}.</div><div class="mbtnrow">${again}${rm}</div>`
       : can.length && open === can.length ? `<div><b class="ok">Open on ${open === 1 ? "1 card" : open + " cards"}.</b> The memory clock can be changed below.</div><div class="mbtnrow">${rm}</div>`
       : `<div><b class="bad">Open on ${open} of ${can.length} cards.</b> The module ran, but the lock is closed now. Do a cold restart.</div><div class="mbtnrow">${rm}</div>`));
-    const top = Math.max(c.mem_stock || 0, m ? m.mult : 0) * s.mhz || 1;
-    const lane = (n, v) => v ? `<div class="oclane"><span class="note">${n}</span><i><b style="width:${Math.round(v / top * 100)}%"></b></i><span>${v} MHz</span></div>` : "";
-    const fact = (n, v) => `<div><b>${v}</b><span class="note">${n}</span></div>`, un = (v, u) => v === null || v === undefined ? "—" : v + u;
-    uiPaint("oc-now", $("oc-now"), `<div class="note">Memory clock now · <span class="mono">${esc(c.bdf)}</span></div><div class="ocbig">${m ? m.mhz : "—"} <small>MHz</small></div>` +
-      (m && !m.stable ? `<div class="bad">The memory clock is not stable. Do a cold restart.</div>` : "") +
-      lane("Now", m && m.mhz) + lane("Normal", c.mem_stock && c.mem_stock * s.mhz) +
-      `<div class="ocfacts">${fact("core clock", un(c.core, " MHz"))}${fact("core offset", o ? (o.cur > 0 ? "+" : "") + o.cur + " MHz" : "—")}${fact("power now / limit", un(c.power, "") + " / " + un(c.power_limit, " W"))}${fact("temperature", un(c.temp, " °C"))}</div>`);
+    const un = (v, u) => v === null || v === undefined ? "—" : `${v} <small>${u}</small>`, normal = c.mem_stock && c.mem_stock * s.mhz;
+    const tile = (n, v, t, cls) => `<div class="card"><h3>${n}</h3><div class="bbig ${cls || ""}">${v}</div><div class="bcap"><span>${t}</span></div></div>`;
+    uiPaint("oc-head", $("oc-head"), `<div class="bhead"><div><div class="bname">${esc((c.name || "GPU").replace(/^NVIDIA /, ""))}</div><div class="note"><span class="mono">${esc(c.bdf)}</span>${c.vbios ? `, VBIOS <span class="mono">${esc(c.vbios)}</span>` : ""}</div></div></div>`);
+    uiPaint("oc-now", $("oc-now"), tile("Memory clock", un(m && m.mhz, "MHz"), m && !m.stable ? "not stable, do a cold restart" : normal ? `normal ${normal} MHz` : "", m && !m.stable ? "bad" : "") +
+      tile("Core clock", un(c.core, "MHz"), o ? `offset ${o.cur > 0 ? "+" : ""}${o.cur} MHz` : "offset not available") +
+      tile("Power", un(c.power, "W"), c.power_limit ? `limit ${c.power_limit} W` : "") + tile("Temperature", un(c.temp, "°C"), "core"));
+    uiDisp($("oc-cards"), ocCards().length > 1 ? "" : "none");
     if (OC.filled !== c.bdf) {              // fields follow the card, never the poll
       OC.filled = c.bdf; const a = Object.assign({}, c.startup, c.applied);
       $("oc-offset").value = o ? Math.max(0, o.cur) : 0; $("oc-clock").value = a.clock || 0; $("oc-power").value = c.power_limit || "";
@@ -12793,8 +12803,11 @@ LIVEBOOT = r"""
     uiPaint("oc-rows", $("oc-rows"), ocCards().map(x => `<tr class="${x.bdf === c.bdf ? "on" : ""}" data-bdf="${esc(x.bdf)}"><td><button class="gtbtn" type="button"><b class="mono">${esc(x.bdf)}</b> ${esc((x.name || "").replace(/^NVIDIA /, ""))}</button></td>` +
       `<td>${x.offset ? (x.offset.cur > 0 ? "+" : "") + x.offset.cur + " MHz" : "—"}</td><td>${un(x.core, " MHz")}</td><td>${un(x.power, "")} / ${un(x.power_limit, " W")}</td><td>${tBadge(x.temp, "core")}</td><td>${x.mem ? x.mem.mhz + " MHz" + (x.mem.writable ? "" : " (locked)") : "—"}</td>` +
       `<td>${!x.supported ? "other VBIOS" : {on: "active", waiting: "after restart", off: "not installed"}[x.overrides]}</td><td>${esc(ocStart(x.startup))}</td></tr>`).join(""));
-    uiPaint("oc-log", $("oc-log"), (s.log || []).slice().reverse().map(e => `<details class="note"><summary><span class="mono">${esc(e.t.replace("T", " "))}</span> ${esc(OCSAY[e.op] || e.op)} <b class="${e.error ? "bad" : "ok"}">${e.error ? "not done" : "done"}</b></summary>` +
-      `<div>${esc(Object.entries(e.with || {}).map(([k, v]) => k + " " + v).join(", "))}</div>${(e.lines || []).map(l => `<div>${esc(l)}</div>`).join("")}${e.error ? `<div class="bad">${esc(e.error)}</div>` : ""}</details>`).join("") || `<div class="note">Nothing yet.</div>`);
+    const OCW = {offset: v => `offset ${v > 0 ? "+" : ""}${v} MHz`, clock: v => +v ? `highest clock ${v} MHz` : "no clock limit", power: v => `${v} W`, mult: v => `memory ${v * s.mhz} MHz`,
+      sweeps: v => `${v} memory ${v === 1 ? "test" : "tests"}`, watts: v => `up to ${v} W`, kind: v => STK[v] ? STK[v][0].toLowerCase() : v, minutes: v => stTime(v), bdf: v => v === "all" ? "every card" : v, name: v => `preset ${v}`};
+    const OCF = {core: ["offset", "clock", "power"], memory: ["mult", "sweeps"], stress: ["kind", "minutes"], overrides_install: ["watts"]};
+    uiPaint("oc-log", $("oc-log"), (s.log || []).slice().reverse().map(e => { const w = e.with || {}, keys = (OCF[e.op] || []).concat(ocCards().length > 1 ? "bdf" : [], "name").filter(k => w[k] !== undefined && w[k] !== null), text = keys.map(k => OCW[k](w[k])).join(", "), lines = e.lines || [];
+      return `<tr><td class="note">${esc((e.t || "").replace("T", " ").slice(0, 16))}</td><td>${esc(OCSAY[e.op] || e.op)}</td><td><span class="slv ${e.error ? "e" : "g"}">${e.error ? "Not done" : "Done"}</span></td><td class="wide">${lines.length ? `<details><summary>${esc(text || "Show messages")}</summary><div class="note" style="margin-top:4px">${lines.map(l => `<div>${esc(l)}</div>`).join("")}</div></details>` : esc(text)}${e.error ? `<div class="bad">${esc(e.error)}</div>` : ""}</td></tr>`; }).join("") || `<tr><td colspan="4" class="note">Nothing yet.</td></tr>`);
   }
   async function ocPoll() {
     if (OC.polling) return; OC.polling = true;
@@ -12806,20 +12819,23 @@ LIVEBOOT = r"""
     const body = Object.assign({op, bdf: all ? "all" : c.bdf, confirm: true}, extra);
     if (op === "preset_save") { const name = prompt("Name for this preset:"); if (!name) return; Object.assign(body, v, {name}); }
     if (op === "core") Object.assign(body, v);
+    if (op === "overrides_install") body.watts = +$("oc-watts").value;
     if (op === "memory") Object.assign(body, {mult: v.mult, sweeps: +$("oc-sweeps").value});
-    const ask = {core: `Apply to ${who}?\n\nCore offset +${v.offset} MHz, ${v.clock ? "highest core clock " + v.clock + " MHz" : "no core clock limit"}, power limit ${v.power} W.\n\nToo high an offset can crash the card. A restart clears it.`,
+    const ask = {core: `Apply to ${who}?\n\nCore offset +${v.offset} MHz, ${v.clock ? "highest core clock " + v.clock + " MHz" : "no core clock limit"}, power limit ${v.power} W.\n\nToo high an offset can crash the card. A restart clears it.${v.power > 300 ? "\n\nMore than 300 W makes the card and its power cable run hotter. Watch the temperatures." : ""}`,
       memory: `Raise the memory clock of ${who} to ${v.mult * OC.st.mhz} MHz?\n\nEach step is tested. Too high a clock can still crash the card; a cold restart clears it.`,
-      overrides_install: "Install the ROM overrides for every supported card?\n\nThis adds driver option files and rebuilds the startup image, which can take a few minutes. They start working when the driver next loads.",
+      overrides_install: `Install the ROM overrides for every supported card?\n\nHighest power limit: ${body.watts} W. The limit in use stays as it is until you change it under Core and power.\n\nThis adds driver option files and rebuilds the startup image, which can take a few minutes. They start working when the driver next loads.`,
       overrides_remove: "Remove the ROM overrides?\n\nThe core offset is no longer available after the driver next loads.",
       memlock_install: "Install the memory clock unlock?\n\nThis downloads about 200 MB, builds a kernel module and adds a step to the startup job. nvidia-smi is also changed to show the real memory clock. It starts working after a cold restart.\n\nIf the computer stops during that startup, the next one skips this step.",
       memlock_remove: "Remove the memory clock unlock?\n\nThe lock stays open until the power is turned off. After that the memory clock can no longer be changed.",
+      stress: `Start the ${body.kind === "memory" ? "memory" : "full load"} test on ${c.bdf} for ${stTime(body.minutes || 1)}?\n\nThe card runs hot and loud during the test. If the settings are too high, the computer can crash. Save your work first.`,
       startup_on: `Apply the current settings of ${who} at every startup?\n\nIf the computer stops within two minutes of applying them, the next startup skips them.`}[op];
     if (ask && !confirm(ask)) return;
     OC.busy = true; ocPaint();
     const j = await gpost("/api/oc", body) || {error: "The console did not answer."};
-    OC.busy = false; if (j.error) alert(j.error); if (op === "core_reset") OC.filled = "";
+    OC.busy = false; if (op === "overrides_install" && !j.error) OC.watts = 0; if (j.error) alert(j.error); if (op === "core_reset") OC.filled = "";
     await ocPoll();
   }
+  $("tab-oc").addEventListener("change", ev => { if (ev.target.id === "oc-watts") { OC.watts = +ev.target.value; ocPaint(); } });
   $("tab-oc").addEventListener("click", ev => {
     const b = ev.target.closest("button"), tr = ev.target.closest("#oc-rows tr");
     if (tr) { OC.bdf = tr.dataset.bdf; ocPaint(); return; }
@@ -12829,6 +12845,16 @@ LIVEBOOT = r"""
     else if (b.dataset.preset) { const v = OC.st.presets[b.dataset.preset]; if (!v) return;
       $("oc-offset").value = v.offset; $("oc-clock").value = v.clock; $("oc-power").value = v.power; $("oc-mult").value = String(v.mult); }
   });
+  $("tab-stress").addEventListener("change", ev => {
+    if (ev.target.id === "stress-card") OC.bdf = ev.target.value; else if (ev.target.id === "stress-min") OC.minutes = +ev.target.value; else return; ocPaint(); });
+  $("tab-stress").addEventListener("click", ev => {
+    const b = ev.target.closest("button"); if (!b || b.disabled) return;
+    if (b.dataset.kind) { OC.kind = b.dataset.kind; ocPaint(); }
+    else if (b.id === "stress-stop") { OC.stopping = true; ocDo("stress_stop"); }
+    else if (b.id === "stress-run") ocDo("stress", {bdf: ocCard().bdf, kind: OC.kind || "memory", minutes: +$("stress-min").value});
+  });
+  setInterval(() => { if (!document.hidden && $("tab-stress").classList.contains("on")) ocPoll(); }, 1000);
+  $("tabbtn-stress").addEventListener("click", ocPoll);
   $("tab-bench").addEventListener("change", ev => { if (ev.target.id === "bench-card") { OC.bdf = ev.target.value; OC.cmp = ""; ocPaint(); } });
   $("tab-bench").addEventListener("click", ev => {
     if (ev.target.id === "bench-run" && !ev.target.disabled) { ocDo("benchmark", {bdf: ocCard().bdf}); return; }
@@ -12839,154 +12865,143 @@ LIVEBOOT = r"""
   $("tabbtn-bench").addEventListener("click", ocPoll);
   $("tabbtn-oc").addEventListener("click", ocPoll); ocPoll();
 
+  // ---------- System log pane (read-only) ----------
+  $("tab-syslog").innerHTML = `
+    <div class="card"><div class="bhead"><div><div class="bname">System log</div><div class="note" id="sl-when">Kernel, NVIDIA driver and services</div></div>
+      <div class="bacts"><button class="btn on" type="button" id="sl-live" aria-pressed="true">Live updates on</button><button class="btn" type="button" id="sl-save" disabled>Download</button></div></div></div>
+    <div class="bgrid slsum" id="sl-cards"></div>
+    <div class="card" style="margin-top:12px"><h3>Messages</h3>
+      <div class="slbar">
+        <label>Show<select id="sl-level"><option value="3">Errors</option><option value="4" selected>Errors and warnings</option><option value="7">All messages</option></select></label>
+        <label>From<select id="sl-source"><option value="all">Whole system</option><option value="gpu">GPU and driver</option><option value="kernel">Kernel</option><option value="console">This console</option></select></label>
+        <label id="sl-bootrow">Startup<select id="sl-boot"><option value="0">Current</option></select></label>
+        <label class="slfind">Search<input type="search" id="sl-find" maxlength="200" placeholder="for example Xid"></label></div>
+      <div class="gtwrap slwrap" id="sl-wrap" tabindex="0" role="region" aria-label="Log messages"><table class="gtab sltab"><thead><tr><th>Time</th><th>Level</th><th>Source</th><th>Message</th></tr></thead><tbody id="sl-list"></tbody></table></div>
+      <div class="bempty" id="sl-empty" style="display:none"></div>
+      <div class="bhead" style="margin-top:12px"><div class="note" id="sl-sum" role="status">Loading…</div><button class="btn" type="button" id="sl-more" style="display:none">Show more</button></div></div>
+    <div class="note" style="margin:10px 2px 0">Known passwords, wallets and tokens are hidden. Read a downloaded log before you share it, because it can still contain names, addresses and serial numbers.</div>`;
+  const SL = {n: 200, ask: 0, st: null, live: true};
+  const slLevel = l => l === null ? ["—", ""] : l <= 3 ? ["Error", "e"] : l === 4 ? ["Warning", "w"] : l === 7 ? ["Debug", ""] : ["Info", ""];
+  const slDay = d => { const [y, m, x] = d.split("-").map(Number); return new Date(y, m - 1, x).toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "long", year: "numeric"}); };
+  // each figure is also a shortcut to the messages behind it
+  const SLGO = {errors: ["3", "all", ""], warnings: ["4", "all", ""], faults: ["7", "gpu", "Xid"]};
+  function slPaint() {
+    const s = SL.st, rows = s.lines || [], b = $("sl-boot"), keep = b.value, all = s.boots || [], cur = all.find(x => String(x.n) === keep), T = s.totals;
+    uiDisp($("sl-bootrow"), all.length ? "" : "none"); $("sl-level").disabled = s.kind === "file";
+    if (document.activeElement !== b) {
+      uiPaint("sl-boot", b, all.map(x => `<option value="${x.n}">${x.n ? `${esc(x.start || "")} to ${esc((x.end || "").slice(11))}` : "Current"}</option>`).join("") || `<option value="0">Current</option>`);
+      if ([...b.options].some(o => o.value === keep)) b.value = keep; }
+    uiText($("sl-when"), cur && cur.start ? (cur.n ? `Earlier startup, ${cur.start} to ${cur.end.slice(11)}` : `Current startup, since ${cur.start}`) : "Kernel, NVIDIA driver and services");
+    const now = [$("sl-level").value, $("sl-source").value, $("sl-find").value].join("|"), num = v => v.toLocaleString("en-US");
+    const tile = (k, name, cls, text) => `<button class="card" type="button" data-sl="${k}" aria-pressed="${k !== "warnings" && SLGO[k].join("|") === now}"><h3>${name}</h3><div class="bbig ${T[k] ? cls : ""}">${num(T[k])}</div><div class="bcap"><span>${text}</span></div></button>`;
+    uiPaint("sl-cards", $("sl-cards"), !T ? "" : tile("errors", "Errors", "bad", "in this startup") + tile("warnings", "Warnings", "", "in this startup") +
+      tile("faults", "GPU faults", "bad", T.faults ? `last ${esc(T.last)}` : "none reported by the driver")); uiDisp($("sl-cards"), T ? "" : "none");
+    let day = "";
+    uiPaint("sl-list", $("sl-list"), rows.map(r => { const [t, c] = slLevel(r.level), full = /^\d{4}-\d\d-\d\d \d/.test(r.when || ""), d = full ? r.when.slice(0, 10) : "", head = d !== day ? `<tr class="slday"><td colspan="4">${esc(slDay(d))}</td></tr>` : ""; day = d;
+      return head + `<tr><td class="t">${esc(full ? r.when.slice(11) : r.when || "")}</td><td><span class="slv ${c}">${t}</span></td><td class="who" title="${esc(r.from)}">${esc(r.from)}</td><td class="msg mono">${esc(r.text)}${r.times ? `<span class="slx">${r.times} times</span>` : ""}</td></tr>`; }).join(""));
+    uiDisp($("sl-wrap"), rows.length ? "" : "none"); uiDisp($("sl-empty"), rows.length ? "none" : "");
+    uiPaint("sl-empty", $("sl-empty"), rows.length ? "" : `<b>${s.error || s.late ? "No messages to show" : "Nothing found"}</b>${esc(s.error || (s.late ? "The search took too long. Choose fewer messages." : s.note || "No messages match these choices."))}`);
+    uiText($("sl-sum"), rows.length ? [s.note, `${num(rows.length)} ${rows.length === 1 ? "entry" : "entries"}, newest first${s.more ? ". More are available." : "."}`, s.late ? "The search took too long and stopped early." : ""].filter(Boolean).join(" ") : "");
+    uiDisp($("sl-more"), s.more && SL.n < 2000 ? "" : "none"); $("sl-save").disabled = !rows.length; slLive();
+  }
+  function slLive() {
+    const old = $("sl-boot").value !== "0", b = $("sl-live"), on = SL.live && !old;
+    b.disabled = old; uiCls(b, "btn" + (on ? " on" : "")); uiAttr(b, "aria-pressed", String(on)); uiText(b, on ? "Live updates on" : "Live updates off");
+  }
+  async function slLoad(fresh) {
+    if (!fresh && SL.busy) return; const id = ++SL.ask; SL.busy = true;
+    const q = new URLSearchParams({level: $("sl-level").value, source: $("sl-source").value, boot: $("sl-boot").value || "0", find: $("sl-find").value, count: SL.n});
+    const from = Date.now(), j = await gget("/api/syslog?" + q); if (id !== SL.ask) return;      // a newer choice is on its way
+    SL.busy = false; SL.next = Date.now() + 10 * (Date.now() - from);        // a slow log is asked less often
+    if (j) { SL.st = j; slPaint(); } else uiText($("sl-sum"), "The console did not answer.");
+  }
+  const slOn = () => !document.hidden && $("tab-syslog").classList.contains("on");
+  const slNew = () => { SL.n = 200; $("sl-wrap").scrollTop = 0; slLoad(true); };
+  $("tab-syslog").addEventListener("change", ev => { if (/^sl-(level|source|boot)$/.test(ev.target.id)) slNew(); });
+  $("sl-find").addEventListener("input", () => { clearTimeout(SL.wait); SL.wait = setTimeout(slNew, 350); });
+  $("sl-cards").addEventListener("click", ev => { const b = ev.target.closest("[data-sl]"); if (!b) return;
+    const [l, f, w] = b.getAttribute("aria-pressed") === "true" ? ["4", "all", ""] : SLGO[b.dataset.sl]; $("sl-level").value = l; $("sl-source").value = f; $("sl-find").value = w; slNew(); });
+  $("sl-live").onclick = () => { SL.live = !SL.live; slLive(); if (SL.live) slLoad(true); };
+  $("sl-more").onclick = () => { SL.n = Math.min(2000, SL.n * 3); slLoad(true); };
+  $("sl-save").onclick = () => {
+    const a = document.createElement("a"), text = SL.st.lines.map(r => [r.when, slLevel(r.level)[0], r.from + ":", r.text + (r.times ? ` (${r.times} times)` : "")].join(" ")).join("\n") + "\n";
+    a.href = URL.createObjectURL(new Blob([text], {type: "text/plain"})); a.download = "system-log.txt"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  // only the current startup gets new messages; reading further down or selecting text is left alone
+  setInterval(() => { if (slOn() && SL.live && $("sl-boot").value === "0" && Date.now() > (SL.next || 0) && $("sl-wrap").scrollTop < 5 && !String(getSelection())) slLoad(); }, 3000);
+  $("tabbtn-syslog").addEventListener("click", () => slLoad(true)); if ($("tab-syslog").classList.contains("on")) slLoad(true);
+
   // ---------- HBM topology pane (read-only: fuse shadows + CFG1 map) ----------
   $("tab-hbm").innerHTML = `
-    <div class="card" id="hbm-head"><div class="note">loading…</div></div>
-    <div class="card" style="margin-top:12px"><h3>Die map
-      <span class="note">(GA100 floorplan — stack boxes with FBP liveness from the
-      CFG1 unicast map + OPT_FBP fuses and the FB Falcon's latched HBM temps; GPC
-      grid from the TPC status + GPC fuses; link, power and utilisation live from
-      nvidia-smi. Pure reads, safe with the miner running. Stack identity
-      (vendor/density/serial) shows here when readable — it needs the DEVICE_ID
-      sweep, whose writes the stock driver drops.)</span></h3>
-      <div id="hbm-die"></div>
-      <div id="hbm-strip" style="margin-top:10px"></div>
-      <div class="note" style="margin-top:8px">method &amp; live-hardware decoding by
-        <a href="https://github.com/matstatman/hbmmon" target="_blank" rel="noopener"><b>matstatman/hbmmon</b></a>
-        (MIT) — its CFG1/OPT_FBP topology method, FB Falcon temperature polls and
-        vendored decoder; console integration &amp; UI by the fuse console.</div></div>
-    <div class="note" style="margin-top:8px">legend:
-      <span style="color:var(--ok,#7d7)">■ active</span>
-      <span style="color:#e6a23c">■ degraded (one FBP pair of the stack dead)</span>
-      <span style="color:var(--muted,#8aa)">■ harvested / fused off</span>
-      <span style="color:var(--bad,#f88)">■ defective</span></div>`;
+    <div class="card"><div class="bhead"><div><div class="bname">HBM Topology</div><div class="note" id="hbm-head">Loading…</div></div><div class="note" id="hbm-ts"></div></div></div>
+    <div id="hbm-main" style="display:none">
+      <div class="tiles" id="hbm-tiles"></div>
+      <div class="card" style="margin-top:12px"><h3>Chip map</h3>
+        <div class="legend"><span><i class="sw on"></i>active</span><span><i class="sw off"></i>half of the stack is off</span><span><i class="sw"></i>switched off</span><span><i class="sw dead"></i>defective</span></div>
+        <div id="hbm-die"></div></div>
+      <div class="card" style="margin-top:12px"><h3>Link and load</h3><div id="hbm-strip"></div></div>
+      <div class="card" style="margin-top:12px"><h3>Memory stacks</h3>
+        <div class="gtwrap"><table class="gtab still"><thead><tr><th>Stack</th><th>State</th><th>Partitions</th><th>Controllers</th><th>How this is known</th></tr></thead><tbody id="hbm-rows"></tbody></table></div>
+        <details class="how"><summary>Technical details</summary><div id="hbm-tech"></div></details></div>
+    </div>
+    <div class="note" style="margin:10px 2px 0">Read-only. The reading method comes from <a href="https://github.com/matstatman/hbmmon" target="_blank" rel="noopener" style="color:var(--accent)">matstatman/hbmmon</a> (MIT).</div>`;
   let hbmTimer = null;
-  const HBMST = {active: ["var(--ok,#7d7)", "active"],
-                 degraded: ["#e6a23c", "degraded"],
-                 harvested: ["var(--muted,#8aa)", "harvested"],
-                 defective: ["var(--bad,#f88)", "defective"]};
+  const HBMST = {active: ["var(--ok)", "active", "g"], degraded: ["var(--warn)", "half off", "w"],
+                 harvested: ["var(--muted-foreground)", "off", ""], defective: ["var(--bad)", "defective", "e"]};
+  function hbmFail(html) { uiPaint("hbm-head", $("hbm-head"), html); uiText($("hbm-ts"), ""); uiDisp($("hbm-main"), "none"); }
   async function renderHbm() {
     const sel = selBdf();
     let j;
     try {
       j = await jget("/api/hbm" + (sel ? "?bdf=" + encodeURIComponent(sel) : ""));
-    } catch (e) {
-      $("hbm-head").innerHTML = `<div class="warn">/api/hbm: ${esc(String(e))}</div>`;
-      return;
-    }
+    } catch (e) { hbmFail(`<span class="warn">The console did not answer: ${esc(String(e))}</span>`); return; }
     if (j.error) {
-      $("hbm-head").innerHTML = `<div class="warn">${esc(j.error)}</div>` +
-        (j.tried ? `<div class="note mono">${esc(j.tried.join(" · "))}</div>` : "");
-      $("hbm-die").innerHTML = ""; $("hbm-strip").innerHTML = "";
+      hbmFail(`<span class="warn">${esc(j.error)}</span>` + (j.tried ? `<div class="mono">${esc(j.tried.join(" · "))}</div>` : ""));
       return;
     }
-    const sm = j.smi || {}, st = j.stats || {};
-    $("hbm-head").innerHTML =
-      `<div class="flexline" style="margin:0">` +
-      `<b class="mono">${esc(j.bdf)}</b>` +
-      (j.ga100 ? ` <span class="tag">GA100 · chipid ${esc((j.chipid >>> 0).toString(16))}</span>`
-               : ` <span class="warn">not GA100 (chipid ${esc((j.chipid >>> 0).toString(16))})</span>`) +
-      (sm.name ? ` <span class="ok">${esc(sm.name)}</span>` : "") +
-      `<span class="tag">reads via ${esc(j.source)}</span>` +
-      `<span class="note mono">updated ${esc(j.ts)}</span></div>`;
-    const byL = Object.fromEntries((j.stacks || []).map(s => [s.letter, s]));
+    uiDisp($("hbm-main"), "");
+    const sm = j.smi || {}, st = j.stats || {}, stacks = j.stacks || [], hex = v => "0x" + (v >>> 0).toString(16);
+    const known = v => v !== null && v !== undefined;
+    uiPaint("hbm-head", $("hbm-head"), `<span class="mono">${esc(j.bdf)}</span>${sm.name ? ", " + esc(sm.name.replace(/^NVIDIA /, "")) : ""}${j.ga100 ? "" : `, <span class="warn">not a GA100 card</span>`}`);
+    uiText($("hbm-ts"), `Updated ${String(j.ts || "").slice(11)}`);
+    // The chip only refreshes its latched memory temperatures while the driver
+    // runs, so without a driver there is no reading to show.
+    const temp = x => sm.name && known(x.temp) ? x.temp : null;
+    const temps = stacks.map(temp).filter(known), smN = (j.tpc_live || []).reduce((a, b) => a + b, 0) * 2, cap = j.capacity || {};
+    const tile = (n, v, t, cls) => `<div class="card"><h3>${n}</h3><div class="bbig ${cls || ""}">${v}</div><div class="bcap"><span>${t}</span></div></div>`;
+    uiPaint("hbm-tiles", $("hbm-tiles"), tile("Memory", known(cap.live_mem_gb) ? `${cap.live_mem_gb} <small>GB</small>` : "—", known(cap.live_mem_gb) ? "on the active stacks" : esc(cap.mem_note || "cannot be determined for this card")) +
+      tile("Active stacks", `${stacks.filter(x => x.state === "active").length} <small>of ${stacks.length}</small>`, `${(j.live_fbpas || []).length} of 24 memory controllers`) +
+      tile("Hottest stack", temps.length ? `${Math.max(...temps)} <small>°C</small>` : "—", temps.length ? `coolest ${Math.min(...temps)} °C` : "shown while the driver is loaded") +
+      tile("Compute units", `${smN} <small>of 128 SM</small>`, `${smN * 64} CUDA cores`));
+    const byL = Object.fromEntries(stacks.map(x => [x.letter, x]));
     const stackBox = L => {
-      const s = byL[L]; if (!s) return "";
-      const [col, lbl] = HBMST[s.state] || HBMST.harvested;
-      const dead = new Set(s.dead_fbps || []);
-      const fbpTags = (s.fbp || []).map(f =>
-        `<span style="color:${dead.has(f) ? "var(--bad,#f88)" : "inherit"}">FBP${f}` +
-        `${dead.has(f) ? "✗" : "✓"}</span>`).join(" · ");
-      // rev-123 B2: PHYSICAL PRESENCE is what the driver-less zero-
-      // write reads can prove, so a presence row renders ALWAYS (never
-      // hidden): responding = FBPA unicast CFG1 answers; dark-harvested
-      // = presence not provable without writes; dark-defective = absent
-      // per the FBP6/11 dummy-position finding (cmp170hx-ref). The
-      // identity row stays for a future DEVICE_ID decode; while null it
-      // shows the honest capability gap instead of disappearing.
-      const PRES = {
-        "responding": ["var(--ok,#7d7)", "responding"],
-        "dark-harvested": ["#e6a23c", "dark — presence not provable read-only"],
-        "dark-defective": ["var(--bad,#f88)", "dark — absent per FBP6/11 finding"]};
-      const pres = s.presence || (s.live_fbpas.length ? "responding" : null);
-      const p2 = PRES[pres] || ["var(--muted,#8aa)", "unknown"];
-      return `<div style="border:1px solid ${col};border-radius:8px;padding:7px 10px;margin-bottom:8px">` +
-        `<div class="mono" style="font-size:11px">${fbpTags}</div>` +
-        `<div style="color:${col};font-weight:600">stack ${L}` +
-        (s.temp != null ? ` · ${s.temp}°C` : "") +
-        ` <span style="font-weight:400;font-size:11px">${lbl}</span></div>` +
-        `<div class="note mono" style="font-size:10.5px">FBPA ${s.live_fbpas.length ? s.live_fbpas.join(",") : "—"}` +
-        (s.dead_fbpas && s.dead_fbpas.length ? ` · dead ${s.dead_fbpas.join(",")}` : "") + `</div>` +
-        `<div class="mono" style="font-size:10.5px;color:${p2[0]}">presence: ${p2[1]}</div>` +
-        (s.presence_evidence ? `<div class="note mono" style="font-size:10px">${esc(s.presence_evidence)}</div>` : "") +
-        (s.identity ? `<div class="note mono" style="font-size:10.5px">${esc(s.identity)}</div>`
-                    : `<div class="note mono" style="font-size:10px">identity gap: ${esc(s.identity_gap || "vendor/device ID needs the I1500 DEVICE_ID sweep (writes; driver/gpcprobe only) — not determinable on the driver-less zero-write path")}</div>`) +
-        `</div>`;
+      const x = byL[L]; if (!x) return "";
+      const [col, lbl, cls] = HBMST[x.state] || HBMST.harvested, dead = new Set(x.dead_fbps || []), t = temp(x);
+      return `<div class="hst" style="--st:${col}"><div class="top"><b>Stack ${L}</b><span class="slv ${cls}">${lbl}</span></div>` +
+        (x.state === "defective" ? "" : `<div class="big">${known(t) ? `${t} <small>°C</small>` : "—"}</div>`) +
+        `<div class="sub">${(x.fbp || []).map(f => dead.has(f) ? `<i>FBP${f}</i>` : `FBP${f}`).join(", ")}</div></div>`;
     };
     const gpcBox = i => {
-      const gs = (j.gpc_def >> i) & 1 ? "defective"
-               : (j.gpc_dis >> i) & 1 ? "harvested" : "active";
-      const [col, lbl] = HBMST[gs];
+      const gs = (j.gpc_def >> i) & 1 ? "defective" : (j.gpc_dis >> i) & 1 ? "harvested" : "active", on = gs === "active";
       // tpc word = remove-only bitmask of DEAD TPCs: one cell per TPC
-      const deadMask = (j.tpc[i] >>> 0) & 0xFF;
-      const cells = Array.from({length: 8}, (_, k) => {
-        const c = gs !== "active" ? "var(--border,#333)"
-                : (deadMask >> k) & 1 ? "var(--bad,#f88)" : "#6c6";
-        return `<span title="TPC${k} ${(gs !== "active" ? "off" : ((deadMask >> k) & 1 ? "dead" : "live"))}"` +
-          ` style="display:inline-block;width:7px;height:7px;margin-right:2px;border-radius:1px;background:${c}"></span>`;
-      }).join("");
-      return `<div style="border:1px solid ${gs === "active" ? "var(--border,#333)" : col};border-radius:6px;padding:4px 8px">` +
-        `<span class="mono">G${i}</span> <span class="mono" style="color:${col}">TPC ${j.tpc_live[i]}/8</span>` +
-        (gs !== "active" ? ` <span style="color:${col};font-size:10.5px">${lbl}</span>` : "") +
-        `<div style="margin-top:4px">${cells}</div></div>`;
+      const mask = (j.tpc[i] >>> 0) & 0xFF;
+      return `<div class="hgpc"${on ? "" : ` style="border-color:${HBMST[gs][0]}"`}><div><b>GPC${i}</b><span class="note">${on ? `${j.tpc_live[i]} of 8` : HBMST[gs][1]}</span></div>` +
+        `<div class="cells">${Array.from({length: 8}, (_, k) => { const d = (mask >> k) & 1; return `<i class="${!on ? "" : d ? "dead" : "on"}" title="TPC${k}: ${!on ? "off" : d ? "not in use" : "on"}"></i>`; }).join("")}</div></div>`;
     };
-    const temps = (j.stacks || []).map(s => s.temp).filter(t => t != null);
-    const hbmAvg = temps.length ? (temps.reduce((a, b) => a + b, 0) / temps.length).toFixed(0) : null;
-    const smN = (j.tpc_live || []).reduce((a, b) => a + b, 0) * 2;
-    const liveN = (j.live_fbpas || []).length;
-    const gib = sm.mem_total_mib ? sm.mem_total_mib / 1024 : null;
-    // rev-123 B2/B1: the physical total comes from the FUSE+STRAP
-    // presence math (capacity from the CFG1 identity + FBPA responders),
-    // NOT the old 24 * gib / liveN extrapolation that silently assumed
-    // every dark FBPA held silicon. No strap identity -> honest null,
-    // never a scaled guess.
-    const capH = j.capacity || {};
-    const physTxt = capH.live_mem_gb != null
-      ? `physical ${capH.live_mem_gb} GB (basis: ${esc(capH.mem_basis || "CFG1 strap · FBPA presence")}; ${capH.live_fbp_count}/12 live FBP)`
-      : `physical ${esc(capH.mem_note || "cannot determine — HBM strap not decoded")}`;
-    $("hbm-die").innerHTML =
-      `<div style="display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:10px;align-items:start">` +
-      `<div>${["A", "B", "E"].map(stackBox).join("")}</div>` +
-      `<div style="border:1px solid var(--border,#333);border-radius:8px;padding:8px 10px">` +
-        `<div class="flexline" style="margin:0 0 6px"><b class="mono" style="color:#6cc">GA100 · chipid ${esc((j.chipid >>> 0).toString(16))}</b>` +
-        `<span class="mono">GPU ${st.gpu_t != null ? st.gpu_t + "°C" : "—"}</span></div>` +
-        `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">` +
-        [0, 4, 1, 5, 2, 6, 3, 7].map(gpcBox).join("") + `</div></div>` +
-      `<div>${["C", "D", "F"].map(stackBox).join("")}</div></div>`;
-    const w = st.pcie_w || 0, wmax = st.pcie_w_max || 16;
-    const lanes = Array.from({length: 16}, (_, i) =>
-      `<span style="display:inline-block;width:7px;height:12px;margin-right:2px;border-radius:1px;background:${i < w ? "#cc6" : "var(--border,#333)"}"></span>`).join("");
-    const barRow = (lbl, pct, col, extra) =>
-      `<span style="display:inline-flex;align-items:center;gap:6px"><span class="note">${lbl}</span>` +
-      hbar(pct, 100, col) + `<span class="mono" style="font-size:11px">${pct != null ? pct + "%" : "—"}${extra || ""}</span></span>`;
-    $("hbm-strip").innerHTML =
-      `<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center">` +
-      `<span style="display:inline-flex;align-items:center;gap:6px">${lanes}` +
-      `<span class="mono" style="color:#cc6;font-size:11px">${st.pcie_g ? st.pcie_g + ".0" : "?"} ×${w || "?"}</span>` +
-      `<span class="mono" style="font-size:11px">↓${st.pcie_rx != null ? st.pcie_rx : "—"} ↑${st.pcie_tx != null ? st.pcie_tx : "—"} KB/s</span></span>` +
-      barRow("GPU", st.gpu_u, "#6c6") +
-      barRow("MEM", st.mem_u, "#e66", st.mem_used != null ? ` · ${(st.mem_used / 1024).toFixed(1)}/${(st.mem_total / 1024).toFixed(0)} GiB` : "") +
-      (st.pwr != null ? `<span style="display:inline-flex;align-items:center;gap:6px"><span class="note">PWR</span>` +
-        hbar(st.pwr, st.pwr_lim || 300, "#cc6") +
-        `<span class="mono" style="font-size:11px">${st.pwr.toFixed(1)}/${st.pwr_lim != null ? st.pwr_lim.toFixed(0) : "?"} W</span></span>` : "") +
-      (hbmAvg != null ? `<span style="display:inline-flex;align-items:center;gap:6px"><span class="note">HBM avg</span>` +
-        hbar(+hbmAvg, 100, "#6cc") + `<span class="mono" style="font-size:11px">${hbmAvg}°C</span></span>` : "") +
-      `<span class="mono" style="font-size:11px">${liveN}/24 FBPA · ${gib != null ? gib.toFixed(0) : "?"} GB reported · ${physTxt} · ${smN}/128 SM · ${smN * 64}/8192 CUDA</span></div>` +
-      `<div class="note mono" style="margin-top:6px;font-size:10.5px">dead FBP: ${(j.stacks || []).flatMap(s => s.dead_fbps || []).join(",") || "none"} · ` +
-      `FBP fuses dis 0x${(j.fbp_dis >>> 0).toString(16)} def 0x${(j.fbp_def >>> 0).toString(16)} · ` +
-      `GPC fuses dis 0x${(j.gpc_dis >>> 0).toString(16)} def 0x${(j.gpc_def >>> 0).toString(16)} · ` +
-      `NVLink dis 0x${(j.nvl_dis >>> 0).toString(16)} def 0x${(j.nvl_def >>> 0).toString(16)} · ` +
-      `PCIe lanes (fuses) ${j.pcie_lanes_on}/16 · Gen3 fuse ${j.gen3_dis ? "SET" : "clear"}</div>`;
+    uiPaint("hbm-die", $("hbm-die"), `<div class="hdie"><div class="hcol">${["A", "B", "E"].map(stackBox).join("")}</div>` +
+      `<div class="hchip"><div><b>GA100</b><span class="note">${known(st.gpu_t) ? `core ${Math.round(st.gpu_t)} °C` : ""}</span></div><div class="hgpcs">${[0, 4, 1, 5, 2, 6, 3, 7].map(gpcBox).join("")}</div></div>` +
+      `<div class="hcol">${["C", "D", "F"].map(stackBox).join("")}</div></div>`);
+    const kb = v => !known(v) ? "—" : v >= 1e6 ? (v / 1e6).toFixed(1) + " GB/s" : v >= 1000 ? (v / 1000).toFixed(1) + " MB/s" : Math.round(v) + " KB/s", pct = v => known(v) ? Math.round(v) + "%" : "—";
+    uiPaint("hbm-strip", $("hbm-strip"), !sm.name && !known(st.gpu_u) ? `<div class="note">Shown while the NVIDIA driver is loaded.</div>`
+      : `<div class="bcond" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">${[["PCIe link", known(st.pcie_g) && known(st.pcie_w) ? `Gen${st.pcie_g} x${st.pcie_w}` : "—"], ["To / from the card", `${kb(st.pcie_rx)} / ${kb(st.pcie_tx)}`], ["Core load", pct(st.gpu_u)], ["Memory load", pct(st.mem_u)],
+        ["Memory used", known(st.mem_used) && known(st.mem_total) ? `${(st.mem_used / 1024).toFixed(1)} of ${Math.round(st.mem_total / 1024)} GB` : "—"], ["Power", known(st.pwr) ? `${Math.round(st.pwr)} W` + (known(st.pwr_lim) ? ` of ${Math.round(st.pwr_lim)} W` : "") : "—"]].map(([k, v]) => `<div><b>${esc(v)}</b><span>${k}</span></div>`).join("")}</div>`);
+    // What a read-only look can prove about each stack; a gap is named, never hidden.
+    const PRES = {"responding": "Its controllers answer", "dark-harvested": "No answer. A read-only check cannot tell if memory is fitted", "dark-defective": "No answer, and marked defective in the fuses"};
+    uiPaint("hbm-rows", $("hbm-rows"), stacks.slice().sort((a, b) => a.letter < b.letter ? -1 : 1).map(x => { const [, lbl, cls] = HBMST[x.state] || HBMST.harvested, live = x.live_fbpas || [], dead = x.dead_fbpas || [];
+      return `<tr><td><b>${esc(x.letter)}</b></td><td><span class="slv ${cls}">${lbl}</span></td><td>${(x.fbp || []).map(f => "FBP" + f).join(", ")}</td><td>${live.length ? live.join(", ") + (dead.length ? `, off: ${dead.join(", ")}` : "") : dead.length ? `off: ${dead.join(", ")}` : "—"}</td>` +
+        `<td class="wide">${PRES[x.presence || (live.length ? "responding" : "")] || "Unknown"}${x.identity ? `. ${esc(x.identity)}` : ""}</td></tr>`; }).join(""));
+    uiPaint("hbm-tech", $("hbm-tech"), `<div>Chip ID <span class="mono">${hex(j.chipid)}</span>, read through ${esc(j.source)}.${cap.mem_basis ? ` Memory size from: ${esc(cap.mem_basis)}.` : ""}${sm.mem_total_mib ? ` The driver reports ${Math.round(sm.mem_total_mib / 1024)} GB.` : ""}</div>` +
+      `<div class="mono">FBP off ${hex(j.fbp_dis)}, defective ${hex(j.fbp_def)}. GPC off ${hex(j.gpc_dis)}, defective ${hex(j.gpc_def)}. NVLink off ${hex(j.nvl_dis)}, defective ${hex(j.nvl_def)}. PCIe lanes in fuses ${esc(j.pcie_lanes_on)} of 16, Gen3 fuse ${j.gen3_dis ? "set" : "clear"}.</div>` +
+      (stacks.some(x => !x.identity) ? `<div>The maker and serial number of the memory cannot be shown, because reading them needs writes to the card.</div>` : ""));
   }
   // near-realtime while the tab is visible; reads are ~40 ioctls + one
   // nvidia-smi, negligible load, zero writes — safe with the miner running

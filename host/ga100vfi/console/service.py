@@ -162,7 +162,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from .. import barwindow
 from .. import fusedump as fd
-from .. import benchmark, memunlock, overclock
+from .. import benchmark, memunlock, overclock, stress, support, syslog
 from .. import guarded as gd
 from ..bar0 import Bar0, brd_serial, ensure_mem_decode
 from ..version import version_info
@@ -8462,7 +8462,8 @@ OC: dict = {"running": False, "op": None, "lines": [], "ok": None,
 _oc_lock = threading.Lock()
 OC_OPS = ("overrides_install", "overrides_remove", "core", "core_reset",
           "memory", "memory_reset", "startup_on", "startup_off",
-          "memlock_install", "memlock_remove", "benchmark")
+          "memlock_install", "memlock_remove", "benchmark", "stress")
+_stress: "stress.Runner | None" = None      # the test that is running
 
 
 def _oc_file(name, value=None):
@@ -8516,7 +8517,9 @@ def oc_status():
            "log": _oc_file("log")[-30:], "note": None,
            "max_offset": overclock.MAX_OFFSET, "mhz": overclock.MHZ,
            "max_mult": overclock.MAX_MULT, "memlock": None,
-           "bench": _oc_file("bench")}
+           "power_choices": overclock.POWER_CHOICES,
+           "bench": _oc_file("bench"), "stress": _oc_file("stress"),
+           "stress_minutes": stress.MINUTES}
     if CFG["mock"]:
         return {**out, "note": "Not available in the demo."}
     if barwindow.PAUSED.is_set():
@@ -8563,6 +8566,44 @@ def _bench(c, log):
             "offset or the memory clock")
 
 
+def _stress_run(c, body, log):
+    """Run one stress test and keep the last twenty results of each card,
+    with the settings they were made with."""
+    global _stress
+    kind, minutes = body["kind"], body["minutes"]
+    name = "Memory test" if kind == "memory" else "Full load test"
+    log(f"{name} on {c['bdf']} for {minutes} minute" + "s" * (minutes != 1))
+
+    def tell(now):
+        with _oc_lock:
+            OC["live"] = now
+    with _oc_lock:
+        if OC.get("cancel"):
+            raise overclock.OcError("stopped before it began")
+        _stress = stress.Runner(kind, c["bdf"], minutes)
+    try:
+        r = _stress.run(tell)
+    except benchmark.BenchError as e:
+        r = {"kind": kind, "minutes": minutes, "failed": str(e)}
+    finally:
+        _stress = None
+    good, text = (False, r["failed"]) if r.get("failed") \
+        else stress.verdict(r)
+    try:
+        mem = overclock.memory_clock(c["bdf"])
+    except (OSError, ValueError):
+        mem = None
+    r.update(t=datetime.now().isoformat(timespec="seconds"), good=good,
+             text=text, offset=(c["offset"] or {}).get("cur"),
+             power_limit=c["power_limit"], mem=mem and mem["mhz"])
+    d = _oc_file("stress")
+    d[c["serial"]] = (d.get(c["serial"], []) + [r])[-20:]
+    _oc_file("stress", d)
+    log(f"Result: {text}")
+    if good is False:
+        raise overclock.OcError(text)
+
+
 def _oc_run(op, body, log):
     O = overclock
     if op == "memlock_install":
@@ -8579,7 +8620,8 @@ def _oc_run(op, body, log):
     with O.Nvml() as nv:
         cards = [c for c in _oc_cards(nv) if not c.get("error")]
         if op == "overrides_install":
-            got = O.install({c["bdf"]: c["vbios"] for c in cards}, log)
+            got = O.install({c["bdf"]: c["vbios"] for c in cards}, log,
+                            body["watts"])
             log(f"Installed for {len(got)} card" + "s" * (len(got) != 1))
             return
         if op == "overrides_remove":
@@ -8593,7 +8635,7 @@ def _oc_run(op, body, log):
         for c in cards:
             b = c["bdf"]
             try:
-                if op in ("memory", "memory_reset", "benchmark") \
+                if op in ("memory", "memory_reset", "benchmark", "stress") \
                         and _oc_in_use(b):
                     raise O.OcError("a program is using this card; stop it "
                                     "first")
@@ -8615,6 +8657,8 @@ def _oc_run(op, body, log):
                     _oc_applied(c["serial"], {"mult": None})
                 elif op == "benchmark":
                     _bench(c, log)
+                elif op == "stress":
+                    _stress_run(c, body, log)
                 elif op == "startup_off":
                     O.startup_set(c["serial"], None)
                 elif op == "startup_on":
@@ -8652,6 +8696,14 @@ def oc_api(body):
                 return {"error": "a preset needs all four values"}
         _oc_file("presets", d)
         return {"ok": True}
+    if op == "stress_stop":
+        with _oc_lock:
+            if not (OC["running"] and OC["op"] == "stress"):
+                return {"error": "no stress test is running"}
+            OC["cancel"] = True
+            if _stress:
+                _stress.stop()
+        return {"ok": True}
     if op not in OC_OPS:
         return {"error": f"unknown op {op!r}"}
     if CFG["mock"]:
@@ -8664,6 +8716,17 @@ def oc_api(body):
             body[k] = int(body[k])
         if op == "memory" and not 1 <= body["sweeps"] <= 20:
             return {"error": "the number of tests must be 1 to 20"}
+        if op == "stress":
+            body["minutes"] = int(body["minutes"])
+            if body.get("kind") not in stress.KINDS \
+                    or body["minutes"] not in stress.MINUTES:
+                return {"error": "choose one of the listed tests and times"}
+            if body.get("bdf") == "all":
+                return {"error": "choose one card"}
+        if op == "overrides_install":
+            body["watts"] = int(body.get("watts", overclock.POWER_STOCK))
+            if body["watts"] not in overclock.POWER_CHOICES:
+                return {"error": "choose one of the listed power limits"}
     except (KeyError, TypeError, ValueError):
         return {"error": "fill in every field with a whole number"}
     if barwindow.PAUSED.is_set():
@@ -8676,7 +8739,8 @@ def oc_api(body):
         return {"error": "another flash, backup or overclock job is running"}
     with _oc_lock:
         OC.update({"running": True, "op": op, "lines": [], "ok": None,
-                   "error": None, "step": None})
+                   "error": None, "step": None, "live": None,
+                   "cancel": False})
 
     def log(line):
         with _oc_lock:
@@ -8695,7 +8759,9 @@ def oc_api(body):
             _flash_busy.release()
         try:
             keep = {k: body[k] for k in ("bdf", "offset", "clock", "power",
-                                         "mult", "sweeps") if k in body}
+                                         "mult", "sweeps", "watts", "kind",
+                                         "minutes")
+                    if k in body}
             _oc_file("log", (_oc_file("log") + [{
                 "t": datetime.now().isoformat(timespec="seconds"), "op": op,
                 "with": keep, "error": err, "lines": lines}])[-50:])
@@ -8703,6 +8769,21 @@ def oc_api(body):
             pass
     threading.Thread(target=work, daemon=True).start()
     return {"ok": True, "started": True}
+
+
+def syslog_api(q):
+    """GET /api/syslog?level=3|4|7&source=all|gpu|kernel|console&boot=0&find=
+    &count=: the computer's log, newest first, with secrets masked."""
+    if CFG["mock"]:
+        return {"lines": [], "boots": [], "kind": None, "more": False,
+                "late": False, "note": "Not available in the demo."}
+    try:
+        level, boot, count = (int(q.get(k, d)) for k, d in (
+            ("level", 4), ("boot", 0), ("count", 200)))
+    except ValueError:
+        return {"error": "choose one of the listed options"}
+    return syslog.read(level, q.get("source", "all"), boot,
+                       q.get("find", ""), count, fd.find_ga100s())
 
 
 def memory_window_status():
@@ -11511,6 +11592,57 @@ def nvidia_smi_txt(bdfs):
     return ("\n".join(out) + "\n").encode()
 
 
+# state files a support case needs beyond the original ones
+SUPPORT_STATE = ("campaign.log", "last-check.json", "last-burn.json",
+                 "shot-ledger.json", "cold-reboot-last.json",
+                 "overclock_log.json", "overclock_applied.json",
+                 "overclock_presets.json", "overclock_bench.json",
+                 "overclock_stress.json")
+
+
+def support_extras(add, note):
+    """The computer, driver, logs and newer features. add(path, bytes);
+    note(path, reason) names what could not be collected."""
+    cards = fd.find_ga100s()
+
+    def put(path, fn):
+        data, err = fr_isolated(fn)
+        if err:
+            note(path, err)
+        else:
+            add(path, data if isinstance(data, bytes)
+                else support.mask(data).encode() if isinstance(data, str)
+                else json.dumps(data, indent=1, default=str).encode())
+    put("computer.txt", support.computer)
+    put("driver.txt", support.driver)
+    put("state-folder.txt", lambda: support.files(CFG["state_dir"]))
+    put("gpus.json", gpus_all)
+    put("driver-state.json", driver_state)
+    put("memory-window.json", memory_window_status)
+    put("overclock-status.json", oc_status)
+    names, err = fr_isolated(lambda: support.logs(cards))
+    if err:
+        note("system-log/", err)
+    for path, fn in (names or {}).items():
+        put(path, fn)
+    for name in SUPPORT_STATE:
+        p = _state_file(name)
+        if os.path.exists(p):       # absent only means it was never used
+            put(name, lambda p=p: _tail_bytes(p, BUNDLE_TAIL))
+    for bdf in cards:
+        serial, err = fr_isolated(lambda b=bdf: card_serial(b)[0])
+        p = os.path.join(dumps_dir(), f"sn-{serial}", "stock.json")
+        if serial and os.path.exists(p):
+            put(f"dumps/sn-{serial}/stock.json",
+                lambda p=p: _tail_bytes(p, BUNDLE_TAIL))
+    flash = sorted(glob.glob(os.path.join(CFG["state_dir"], "*-backups", "*",
+                                          "nvflash.log")),
+                   key=os.path.getmtime)[-5:]
+    for p in flash:
+        put(os.path.relpath(p, CFG["state_dir"]),
+            lambda p=p: _tail_bytes(p, 256 << 10).decode(errors="replace"))
+
+
 def support_bundle():
     """Build the whole support tar.gz in memory and return (bytes, filename).
     Everything is read-only; a failure anywhere raises and the caller sends
@@ -11538,6 +11670,9 @@ def support_bundle():
             members[name] = _tail_bytes(p, BUNDLE_TAIL)
         except OSError as e:
             warnings.append(f"{name} unreadable: {e}")
+    lost = []
+    support_extras(members.__setitem__, lambda p, why: lost.append(
+        {"name": p, "path": p, "present": False, "bytes": 0, "error": why}))
 
     # newest BUNDLE_DUMP_KEEP dump dirs, emitted oldest first
     dump_dirs = _bundle_dump_dirs()
@@ -11597,7 +11732,7 @@ def support_bundle():
         [(sorted(g[1])[0], g[2]) for g in groups])
 
     # ---- task 52: shared facts layer (same assembly as full_report) ----
-    comps_manifest, missing = [], []
+    comps_manifest, missing = [], lost
     facts, facts_err = fr_isolated(report_facts)
     if facts is not None:
         for c in fr_components(facts):
@@ -11613,6 +11748,15 @@ def support_bundle():
         missing.append({"name": "facts_layer", "path": "*",
                         "present": False, "bytes": 0,
                         "error": f"report_facts failed: {facts_err}"})
+
+    for name in ("console.log", "system.txt"):
+        if name in members:
+            members[name] = support.mask(
+                members[name].decode(errors="replace")).encode()
+    if "user-actions.json" in members:      # JSON inside JSON: escaped quotes
+        members["user-actions.json"] = re.sub(
+            rb'(token\\*"\s*:\s*\\*")[^"\\]+', rb"\1" + b"[hidden]",
+            members["user-actions.json"])
 
     vinfo = version_info()
     if vinfo["git_sha"] is None and vinfo["fingerprint"] != "partial":
@@ -11642,7 +11786,9 @@ def support_bundle():
         "missing": missing,
         "truncated": truncated,
         "warnings": warnings,
-        "note": "contains board serials and PCI info; no credentials",
+        "note": "contains card serials, the computer name, user names and "
+                "system messages; known passwords, wallets and tokens are "
+                "masked",
     }
     members["manifest.json"] = json.dumps(manifest, indent=1).encode()
 
@@ -13725,7 +13871,8 @@ def full_report(bdf=None, chip=None):
 # The GUI's 1 s poll trio floods the log tail; count them and emit one
 # summary line per POLL_SUMMARY_S so the silence is provable.
 POLL_PATHS = {"/api/live", "/api/glitch/status", "/api/gpus",
-              "/api/flash/status", "/api/memory-window", "/api/oc"}
+              "/api/flash/status", "/api/memory-window", "/api/oc",
+              "/api/syslog"}
 POLL_SUMMARY_S = 300
 _poll = {"n": 0, "since": time.monotonic()}
 
@@ -13952,6 +14099,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, json.dumps(_hbm_enrich(
                     hbm_probe.hbm_info(qs.get("bdf"))),
                                            default=str), "application/json")
+            elif path == "/api/syslog":
+                self._send(200, json.dumps(syslog_api(qs)),
+                           "application/json")
             elif path == "/api/dmesg":
                 self._send(200, json.dumps(
                     {"tail": dmesg_tail(),

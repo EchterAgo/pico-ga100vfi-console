@@ -60,7 +60,7 @@ class BenchError(Exception):
 
 
 class CL:
-    def __init__(self, bdf):
+    def __init__(self, bdf, source=SOURCE):
         try:
             self.l = C.CDLL("libOpenCL.so.1")
         except OSError:
@@ -79,7 +79,7 @@ class CL:
         self.q, self.q2 = (P(self.l.clCreateCommandQueue(
             self.ctx, self.dev, UL(2), C.byref(e))) for _ in range(2))
         self.ck(e.value, "make a queue")
-        src = C.c_char_p(SOURCE.encode())
+        src = C.c_char_p(source.encode())
         self.prog = P(self.l.clCreateProgramWithSource(
             self.ctx, U(1), C.byref(src), None, C.byref(e)))
         rc = self.l.clBuildProgram(self.prog, U(1), C.byref(self.dev), b"",

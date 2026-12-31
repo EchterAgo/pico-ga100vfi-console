@@ -349,6 +349,32 @@ benchmark**. A full bar is the most your card can reach at its current clocks.
 
 Run it before and after a change and compare the two runs under **History**.
 
+### Run a stress test
+
+A stress test shows whether the card is stable. Run one after every overclock
+change, or when you suspect a problem. Open the **Stress test** tab.
+
+![A finished stress test](images/guide-stress.png)
+
+| Test | What it does | Use it for |
+|---|---|---|
+| **Memory test** | Fills all free memory and checks every value | Memory clock |
+| **Full load test** | Loads the whole card and checks every result | Core offset, power limit and cooling |
+
+1. Close programs that use the card, and save your work.
+2. Choose a test and a time. Start with 5 minutes.
+3. Press **Start test**. The card runs hot during the test, so keep your airflow
+   on. The test stops by itself if the card gets too hot.
+4. Read the result:
+   - **Passed:** no errors were found in that time.
+   - **Failed:** lower the setting you changed last and test again.
+
+Before you rely on an overclock, run each test for 2 hours. If ECC is on, the
+test also fails when the card had to repair memory errors, because that is an
+early sign of an unstable memory clock.
+
+These tests do not burn fuses or change your settings.
+
 ### Overclock
 
 Overclocking is optional. Too high a setting can crash the computer or damage
@@ -358,11 +384,33 @@ data. Change one thing at a time.
 
 **Core offset and power limit**
 
-1. Press **Install** under **ROM overrides**. They support VBIOS
-   `92.00.A0.00.03`.
+1. Under **ROM overrides**, press **Install for this card**. With several cards,
+   the button shows their number. The overrides support VBIOS `92.00.A0.00.03`.
 2. Restart the computer.
 3. Set a small core offset, for example 50 MHz, and press **Apply**.
-4. Run your normal work before you go higher.
+4. Run a [full load test](#run-a-stress-test) before you go higher.
+
+**Raise the power limit above 300 W**
+
+Most users do not need this. Whether it helps depends on your work: on the
+tested card the stress tests used the extra power, but mining stayed at about
+264 W and did not.
+
+> More power means more heat in the card and its power cable. You need strong
+> airflow and a power cable made for the load.
+
+![Choosing the highest power limit](images/guide-power-limit.png)
+
+1. Under **ROM overrides**, set **Highest power limit** to 325 or 350 W.
+2. Press **Change to 325 W** or **Change to 350 W**. If the overrides are not
+   installed yet, press **Install for this card** instead.
+3. Restart the computer. The card still uses its normal 300 W limit.
+4. Under **Core and power**, raise **Power limit** by 10 W and press **Apply**.
+5. Run a full load test and watch the temperatures before you go higher.
+
+The tested card ran short stress tests with a limit of 325 W. The driver also
+accepts 350 W, but that has not been tested under load. To undo the change,
+choose 300 W and restart.
 
 **Memory clock**
 
@@ -379,13 +427,36 @@ error, the normal clock is put back. The card that was tested reached
 
 **Keep your settings**
 
-Settings are lost at a restart. After your card has run stable for several
-hours with no ECC errors, press **Apply at every startup**. If the computer
-stops within two minutes of applying them, the next startup skips them.
+Settings are lost at a restart. After both [stress tests](#run-a-stress-test)
+have passed for 2 hours, press **Apply at every startup**. If the computer stops
+within two minutes of applying them, the next startup skips them.
 
 ---
 
 ## 7. If something goes wrong
+
+### Look in the system log
+
+After a crash or an error, switch to **Advanced** and open the **System log**
+tab. It shows the messages of the computer, the kernel and the NVIDIA driver.
+
+![The System log tab](images/guide-syslog.png)
+
+The figures at the top count the errors, warnings and GPU faults of the chosen
+startup. A GPU fault is an error the NVIDIA driver reported about the card.
+Press a figure to see its messages.
+
+- **Show:** errors only, errors and warnings, or all messages.
+- **From:** choose **GPU and driver** to see only messages about the card.
+- **Startup:** choose an earlier startup to see what happened before a crash.
+- **Search:** type a word to see only messages that contain it.
+
+If GPU faults appear after an overclock change, lower that setting.
+
+The log is only shown, never changed. Known passwords, wallets and tokens are
+hidden, but read a downloaded log before you share it.
+
+### Common problems
 
 | What you see | What to do |
 |---|---|
@@ -402,10 +473,19 @@ stops within two minutes of applying them, the next startup skips them.
 | The computer crashed after an overclock | Do a cold restart. This clears the settings |
 | `nvidia-smi` shows 1512 MHz after a memory overclock | Open a new terminal. Other tools may still show 1512 MHz |
 
-**Getting help.** Press **Support bundle** at the top of the page and attach the
-file to a [new issue](https://github.com/portz3r0/pico-ga100vfi-console/issues).
-The file contains your card's serial number and your computer's name, so send it
-privately if you do not want those to be public.
+### Get help
+
+1. Do this before you restart or change anything else, if you can.
+2. Press **Support bundle** at the top of the page. It can take half a
+   minute and changes nothing.
+3. Open a [new issue](https://github.com/portz3r0/pico-ga100vfi-console/issues),
+   describe what you did and what happened, and attach the file.
+
+The file holds the console and system logs, card scans, hunt and burn history,
+overclock and test results, and details of the driver and the computer. Known
+passwords, wallets and tokens are hidden. It still contains serial numbers, the
+computer's name and user names. An issue is public, so look through the file
+before you attach it.
 
 **Updating.** When a new version is available, an **Update** button appears at
 the top of the page. Do not update during a hunt, burn or flash.

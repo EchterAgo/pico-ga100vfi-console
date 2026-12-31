@@ -2,7 +2,7 @@
 
 A web console for the 8 GB version of the NVIDIA CMP 170HX. It turns the
 healthy parts the factory switched off back on, guides you through the A100
-conversion, and then monitors, overclocks and benchmarks the card.
+conversion, and then monitors, overclocks and tests the card.
 
 > **Burning fuses is permanent and can destroy your card.** There is no undo.
 > You use this tool at your own risk. The developers accept no responsibility
@@ -31,8 +31,11 @@ the burn queue, and VBIOS and InfoROM tools.
 | A100 conversion | A100 device ID, VBIOS flash with live progress, and ECC memory |
 | BAR resize | Makes the card usable in computers that cannot give it a 128 GB BAR, and repeats it at every startup ([how to](docs/USER-GUIDE.md#resize-the-bar-memory-window)) |
 | Monitoring | Temperatures, power, load, clocks and ECC errors for every GPU in the computer |
-| Overclocking | Core offset, power limit and memory clock, with a memory test at every step |
+| Overclocking | Core offset, power limit up to 350 W, and memory clock with a memory test at every step |
 | Benchmark | Compute, card memory and PCIe speed in about 10 seconds, with history |
+| Stress test | Memory test and full load test that check every result ([how to](docs/USER-GUIDE.md#run-a-stress-test)) |
+| System log | Errors, warnings and GPU faults of this and earlier startups ([how to](docs/USER-GUIDE.md#look-in-the-system-log)) |
+| Support bundle | One file with everything needed for a problem report ([how to](docs/USER-GUIDE.md#get-help)) |
 
 ## What you need
 
