@@ -1590,7 +1590,7 @@ function staleSuffix() {
     : "  —  different card present (serial " + (STALE.curSerial || "unknown") + ")";
 }
 function renderMeta() {
-  const nb = Object.keys(D.nonblank_rows || {}).length;
+  const nb = Object.entries(allRows()).filter(([r, v]) => !isBlank(+r, v)).length;
   const sn = D.serial ? "serial " + D.serial
     : "no serial" + (D.serial_source === "unavailable" ? " (unreadable)" : "");
   const rev = String(D.revision || "").replace(/^0x/i, "").toUpperCase();
@@ -1599,7 +1599,7 @@ function renderMeta() {
   uiText(document.getElementById("meta"),
     (STALE ? "SAVED DUMP OF  " : "") +
     `Card ${D.bdf}  ·  ${sn}  ·  chip ${D.vendor}:${D.device} rev ${rev}  ·  ${drv}  ·  ` +
-    `read ${D.started}  ·  card ID stamp ${D.fingerprint}  ·  ${D.row_count} fuse records, ${nb} of them hold data` +
+    `read ${D.started}  ·  card ID stamp ${D.fingerprint}  ·  ${Object.keys(allRows()).length} fuse rows, ${nb} of them hold data` +
     staleSuffix());
 }
 

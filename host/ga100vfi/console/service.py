@@ -1371,6 +1371,11 @@ def full_dump(bdf=None):
 TAIL_ROWS = range(488, 512)     # startup instructions; P2P lives here
 
 
+def rows_read(d):
+    """How many fuse rows a dump holds, the startup rows included."""
+    return len({**(d.get("rows") or {}), **(d.get("tail_rows") or {})})
+
+
 def read_tail_rows(bdf):
     """{row: word} of the startup instruction rows, or {} when two reads
     disagree. CMD_READ only. Kept apart from a dump's `rows`: card identity
@@ -11256,7 +11261,7 @@ def dumps_list(bdf=None):
                     "dumped": d.get("started"),
                     "driver_bound": bool(d.get("driver_bound")),
                     "verified": d.get("verified"),
-                    "row_count": d.get("row_count"),
+                    "row_count": rows_read(d) or d.get("row_count"),
                     "current": bool(current)})
     return out
 
@@ -11366,7 +11371,7 @@ def dumps_dedupe(apply=False):
                 shutil.rmtree(dd)
                 removed.append(rel)
         g = {"key": key[:12], "serial": members[0][2].get("serial"),
-             "row_count": len(members[0][2].get("rows") or {}),
+             "row_count": rows_read(members[0][2]),
              "kept": keep_rel, "kept_dumped": keep_d.get("started"),
              "duplicates": dups}
         if apply:
