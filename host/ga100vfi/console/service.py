@@ -7347,7 +7347,7 @@ def campaign_worker(params, records):
         GLITCH["stats"] = stats
     try:
         from ..glitch import Card, Attempt          # lazy: needs pyserial + pico
-        from ..bar0 import Bar0, restore
+        from ..bar0 import Bar0, quiet_link_errors, restore
         from ..classify import classify
         from ..adaptive import (Hunt, Planner, classify_outcome,
                                 known_settings)
@@ -7453,6 +7453,18 @@ def campaign_worker(params, records):
         except Exception as e:
             glog(f"pre-shot gate check failed ({e}) — "
                  "starting glitch attempts")
+        if not prechecked:
+            ports = quiet_link_errors(bdf)
+            bad = [f"{p} ({why})" for p, why in ports if why]
+            if bad or not ports:
+                glog("WARNING — PCIe error reports could not be turned off"
+                     + (": " + "; ".join(bad) if bad else "")
+                     + ". If the computer crashes during a shot, this is "
+                     "the likely cause")
+            else:
+                glog("PCIe error reports are off until the next restart, so "
+                     "that a shot does not crash the computer ("
+                     + ", ".join(p for p, _ in ports) + ")")
         if params.get("adaptive") and not prechecked:
             known = _known_settings(bdf, Bar0, known_settings)
             # 3D CRC-guided planner searching (v_dip, delay, pw) together.

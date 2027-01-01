@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import mmap
 import os
+import re
 import struct
 import time
 
@@ -88,6 +89,88 @@ def restore(bdf: str = DEFAULT_BDF, wait_s: float = 0.25,
         return struct.unpack("<I", os.pread(fd, 4, 0x00))[0] != 0xFFFFFFFF
     finally:
         os.close(fd)
+
+
+def _find_cap(rd, want: int) -> int:
+    """Offset of a PCI capability, or 0."""
+    if not rd(0x06, 2) & 0x10:
+        return 0
+    at = rd(0x34, 1) & 0xFC
+    for _ in range(48):
+        if at < 0x40:
+            return 0
+        if rd(at, 1) == want:
+            return at
+        at = rd(at + 1, 1) & 0xFC
+    return 0
+
+
+def _find_ext_cap(rd, want: int) -> int:
+    """Offset of a PCIe extended capability, or 0."""
+    at = 0x100
+    for _ in range(96):
+        head = rd(at, 4)
+        if head in (0, 0xFFFFFFFF):
+            return 0
+        if head & 0xFFFF == want:
+            return at
+        at = head >> 20 & 0xFFC
+        if at < 0x100:
+            return 0
+    return 0
+
+
+def quiet_link_errors(bdf: str, sysfs_root: str = "/sys/bus/pci/devices"
+                      ) -> list[tuple[str, str | None]]:
+    """Keep a glitch shot from crashing the computer. Every shot resets the
+    card, so its PCIe link drops without warning. Some motherboards report
+    that as a fatal hardware error and Linux panics ("GHES: Fatal hardware
+    error") or the board hangs. On every bridge above the card this clears
+    SERR# and fatal error reporting, and masks Surprise Down and Completion
+    Timeout. A restart sets them back.
+
+    Returns [(bridge, problem or None)], nearest to the computer first."""
+    path = os.path.realpath(f"{sysfs_root}/{bdf}")
+    chain = [p for p in path.split("/")
+             if re.fullmatch(r"[0-9a-f]{4,}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]", p)]
+    done = []
+    for bridge in chain[:-1]:
+        try:
+            done.append((bridge, _quiet_bridge(f"{sysfs_root}/{bridge}/config")))
+        except (OSError, struct.error) as e:
+            done.append((bridge, str(e) or type(e).__name__))
+    return done
+
+
+def _quiet_bridge(path: str) -> str | None:
+    fd = os.open(path, os.O_RDWR)
+    try:
+        def rd(off, size):
+            return struct.unpack({1: "<B", 2: "<H", 4: "<I"}[size],
+                                 os.pread(fd, size, off))[0]
+
+        def change(off, size, clear, put, name):
+            old = rd(off, size)
+            new = old & ~clear | put
+            if new != old:
+                os.pwrite(fd, struct.pack({2: "<H", 4: "<I"}[size], new), off)
+            if rd(off, size) & (clear | put) != put:
+                failed.append(name)
+
+        failed = []
+        if rd(0x00, 4) == 0xFFFFFFFF:
+            return "the bridge does not answer"
+        change(0x04, 2, 0x0400, 0, "SERR#")
+        cap = _find_cap(rd, 0x10)
+        if cap:
+            change(cap + 8, 2, 0x0004, 0, "fatal error reporting")
+        aer = _find_ext_cap(rd, 0x0001) if os.fstat(fd).st_size > 256 else 0
+        if aer:
+            change(aer + 8, 4, 0, 0x4020, "link error mask")
+        return ", ".join(failed) + " could not be changed" if failed else None
+    finally:
+        os.close(fd)
+
 
 def ensure_mem_decode(bdf: str,
                       sysfs_root: str = "/sys/bus/pci/devices") -> bool:

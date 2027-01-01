@@ -475,6 +475,7 @@ hidden, but read a downloaded log before you share it.
 | No Pico found | Use a USB cable that carries data, then try another port |
 | The card is not accepting fuse reads | Shut the computer down, switch the power supply off for a minute, then start again without loading the driver. A normal restart is not enough |
 | Most shots are not reaching the card | Check the four wires, ground first. With a jig, turn the computer off and check that every pin touches its point |
+| The computer crashes during the hunt, for example with "GHES: Fatal hardware error" | Press **Update** first: before 2.1.1 was updated on 1 January 2027, the console did not turn off the motherboard's PCIe error reports. Then do a cold restart and start the hunt again. If it still crashes, send a [support bundle](#get-help) |
 | The hunt keeps failing | Check that the fan is running, let the card cool, do a cold restart and start the hunt again |
 | The window closed before the burn | Run the hunt again. Your plan is kept |
 | A burn stopped partway | Do not repeat it by hand. The changes already made are listed, and the rest stay in the plan. Open a new window and continue |

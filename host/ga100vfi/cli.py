@@ -11,7 +11,7 @@ from dataclasses import asdict
 from datetime import datetime
 
 from .adaptive import COMPASS_OUTCOMES, Planner, classify_outcome
-from .bar0 import DEFAULT_BDF, Bar0, brd_serial, restore
+from .bar0 import DEFAULT_BDF, Bar0, brd_serial, quiet_link_errors, restore
 from .classify import classify, snapshot
 from .glitch import Attempt, Card
 from .telemetry import (
@@ -43,6 +43,17 @@ def cmd_baseline(args) -> int:
     return 0
 
 
+def _quiet(bdf: str) -> None:
+    """A shot drops the PCIe link; keep that from crashing the computer."""
+    ports = quiet_link_errors(bdf)
+    for port, why in ports:
+        if why:
+            print(f"warn: PCIe error reports on {port}: {why}", file=sys.stderr)
+    if not ports:
+        print(f"warn: no PCIe bridge found above {bdf}; error reports stay on",
+              file=sys.stderr)
+
+
 def cmd_attempt(args) -> int:
     a = Attempt(args.v_dip, args.t_dip, args.v_restore,
                 args.t_restore, args.t_revert, args.fast, args.hold_ms,
@@ -52,6 +63,7 @@ def cmd_attempt(args) -> int:
             print("attempt: VRM unlock failed — refusing to fire "
                   "(would be a no-op)", file=sys.stderr)
             return 2
+        _quiet(args.bdf)
         rep = card.attempt(a)
         print(f"pwd={rep.pwd} e1=0x{rep.e1:04x} nvvdd={rep.nvvdd} "
               f"writes_failed={rep.writes_failed}")
@@ -140,6 +152,7 @@ def cmd_campaign(args) -> int:
                 if tele:
                     tele.write({"kind": "end", "error": "unlock_failed"})
                 return 2
+            _quiet(args.bdf)
             try:
                 while tries < args.budget:
                     tries += 1
@@ -424,6 +437,7 @@ def main(argv=None) -> int:
     b.set_defaults(fn=cmd_baseline)
 
     a = sub.add_parser("attempt", help="issue one glitch")
+    a.add_argument("--bdf", default=DEFAULT_BDF)
     a.add_argument("--port", default="/dev/ttyACM0")
     a.add_argument("--v-dip", type=int, default=325)
     a.add_argument("--t-dip", type=int, default=-100)
