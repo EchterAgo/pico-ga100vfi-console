@@ -1333,6 +1333,9 @@ def full_dump(bdf=None):
         if CFG["mock"]:
             d["read_stable"] = True
             d["read_passes"] = 1
+            d["tail_rows"] = d.get("tail_rows") or {
+                k: v for k, v in (d.get("rows") or {}).items()
+                if int(k) in TAIL_ROWS}
         else:
             rows_out, stable, npass, diffs = certify_sweep(
                 bdf, d.get("rows") or {})
@@ -1345,6 +1348,12 @@ def full_dump(bdf=None):
             d["nonblank_rows"] = {
                 str(r): v for r, v in rows_out.items()
                 if isinstance(v, int) and v not in (0x00000000, 0xFFFFFFFF)}
+            try:
+                d["tail_rows"] = read_tail_rows(bdf)
+            except Exception as e:      # the dump itself is still good
+                d["tail_rows"] = {}
+                d["tail_error"] = str(e)
+        d["p2p_rows"] = p2p_rows(d.get("rows") or {}, d["tail_rows"])
         d["chip"] = chip_key(d.get("rows") or {})   # 122 A1 §3
         # rev-123 B1: honest memory ceilings on EVERY saved dump —
         # live card: read the CFG1 identity now; mock/offline: use only
@@ -1357,6 +1366,54 @@ def full_dump(bdf=None):
         return 200, d
     finally:
         card_lock.release()
+
+
+TAIL_ROWS = range(488, 512)     # startup instructions; P2P lives here
+
+
+def read_tail_rows(bdf):
+    """{row: word} of the startup instruction rows, or {} when two reads
+    disagree. CMD_READ only. Kept apart from a dump's `rows`: card identity
+    and the burn zone are worked out from rows 0-487."""
+    bar = fd.Bar(bdf)
+    try:
+        en_sw = bar.rd(EN_SW_OVERRIDE)
+        if en_sw:
+            bar.wr(EN_SW_OVERRIDE, 0)
+            time.sleep(0.05)
+        try:
+            a, b = ({r: read_row_via(bar.rd, bar.wr, r) for r in TAIL_ROWS}
+                    for _ in range(2))
+        finally:
+            if en_sw:
+                bar.wr(EN_SW_OVERRIDE, en_sw)
+                time.sleep(0.05)
+    finally:
+        bar.close()
+    return {str(r): v for r, v in a.items()} if a == b else {}
+
+
+def p2p_rows(rows, tail):
+    """{"state": "burned" | "factory" | "other", "rows": [header, data]} of
+    the P2P pair in a dump, or None when the dump cannot tell."""
+    try:
+        from . import ga100_ff as ff
+    except ImportError:
+        import ga100_ff as ff
+    try:
+        words = [int((tail if r in TAIL_ROWS else rows)[str(r)])
+                 for r in range(ff.ROW_COUNT)]
+        cmds = ff.decode_iff(words, ff.iff_boundary(words))
+    except (KeyError, TypeError, ValueError, ff.Refusal):
+        return None
+    hit = [c for c in cmds if c.address in (ff.P2P_PLM, ff.TRAP13_ACTION)]
+    state = "other"
+    if len(hit) == 1:
+        state = {(ff.P2P_HEADER, 0xFFFFFFFF): "burned",
+                 (ff.TRAP13_HEADER, ff.TRAP13_DATA): "factory"}.get(
+                     tuple(hit[0].words), "other")
+    return {"state": state,
+            "rows": [hit[0].row, hit[0].row + 1] if len(hit) == 1 else []}
 
 
 # ---------------------------------------------------------------- burn core
@@ -11236,6 +11293,10 @@ def dumps_get(rel):
     except ValueError as e:
         return 422, {"error": f"dump.json invalid JSON: {e}"}
     d["dump_dir"] = cand
+    # always present: the page merges a dump into the one it shows, so a
+    # missing key would keep the previous dump's P2P state
+    d["tail_rows"] = d.get("tail_rows") or {}
+    d["p2p_rows"] = p2p_rows(d.get("rows") or {}, d["tail_rows"])
     # Task 27: the dump's own FF zone layout (same zone math as
     # /api/ff/layout) so the client can name exact burn rows while browsing
     # saved dumps with no card present.
@@ -11284,7 +11345,8 @@ def dumps_dedupe(apply=False):
             skipped += 1
             continue
         key = hashlib.sha256(json.dumps(
-            [d.get("serial"), norm], sort_keys=True).encode()).hexdigest()
+            [d.get("serial"), norm, d.get("tail_rows") or {}],
+            sort_keys=True).encode()).hexdigest()
         groups.setdefault(key, []).append((dd, rel, d))
     out_groups, removed, freed = [], [], 0
     for key, members in groups.items():

@@ -1228,7 +1228,7 @@ HTML = r"""<!DOCTYPE html>
   <div class="card"><h3>Shadow registers</h3><div class="note">The values the chip loaded from its fuses at startup.</div>
     <div class="scroll" id="shadow"></div></div>
 
-  <div class="card"><h3>Fuse rows (0–487)</h3>
+  <div class="card"><h3>Fuse rows (0–511)</h3>
     <div class="flexline" style="margin:0"><span class="flexline" id="rowbtns" style="margin:0"></span>
       <input type="text" id="search" placeholder="search row # or hex value…" aria-label="Search the fuse rows">
       <span class="note" id="rowcount"></span></div>
@@ -1574,7 +1574,7 @@ const regionOf = r => {
     return { min: 222, max: de, name: "FF",
       desc: `fuseless-fuse records (222–${de} on this card), last record per block wins` };
   return REGIONS.find(x => r >= x.min && r <= x.max) ||
-    { min: r, max: r, name: "TAIL", desc: "rows beyond 487 — outside the documented row map" };
+    { min: 488, max: 511, name: "START", desc: "startup instructions — the card runs them at every start. P2P is burned here." };
 };
 
 // ---------------------------------------------------------------- renderers
@@ -1634,6 +1634,12 @@ function renderStatus() {
   add("PRIV_MASK", status.PRIV_MASK == null ? "—" : fmt(status.PRIV_MASK),
     status.PRIV_MASK == null ? "" : (status.PRIV_MASK === 0xFFFFFFFF ? "ok" : "warn"),
     status.PRIV_MASK == null ? NODATA : "PLM state");
+  const p2p = (D.p2p_rows || {}).state;
+  add("P2P fuses", p2p === "burned" ? "burned" : p2p === "factory" ? "not burned" : p2p ? "unknown value" : "—",
+    p2p === "burned" ? "ok" : p2p === "other" ? "warn" : "",
+    p2p === "burned" ? "takes effect after a full power-off; also needs two cards and a driver that supports P2P"
+      : p2p === "factory" ? "factory setting" : p2p ? "neither the factory nor the P2P value"
+      : "not in this scan. Unload the NVIDIA driver and press Run full dump");
   const smi = (D.nvidia_smi || "").trim();
   // Short verdict in the tile, full nvidia-smi text on hover: the raw error
   // sentence stretched the whole status row.
@@ -2424,9 +2430,14 @@ function computePairs() {
     }
   }
 }
+// rows 488-511 are saved apart from the rest of the dump
+// all ones is an unused row, except in the P2P pair, where it is the burned value
+const isBlank = (r, v) => typeof v !== "number" || v === 0 ||
+  (v === 0xFFFFFFFF && !((D.p2p_rows || {}).rows || []).includes(r));
+const allRows = () => ({ ...(D.rows || {}), ...(D.tail_rows || {}) });
 let rowFilter = "nonblank", rowSearch = "", selRow = null;
 const FILTERS = [["nonblank", "Non-blank"], ["records", "FF records"], ["all", "All rows"],
-                 ["MAIN", "MAIN"], ["FPF", "FPF"], ["FF", "FF"]];
+                 ["MAIN", "MAIN"], ["FPF", "FPF"], ["FF", "FF"], ["START", "Startup"]];
 function wireRowBtns() {
   const rowBtns = document.getElementById("rowbtns");
   rowBtns.innerHTML = FILTERS.map(([k, l]) =>
@@ -2440,11 +2451,11 @@ function wireRowBtns() {
     rowSearch = e.target.value.trim().toLowerCase(); renderRows(); };
 }
 function rowVisible(r) {
-  const v = D.rows[r];
-  const blank = (typeof v !== "number") || v === 0 || v === 0xFFFFFFFF;
+  const v = allRows()[r];
+  const blank = isBlank(r, v);
   if (rowFilter === "nonblank" && blank) return false;
   if (rowFilter === "records" && !(regionOf(r).name === "FF" && !blank)) return false;
-  if (["MAIN", "FPF", "FF"].includes(rowFilter) && regionOf(r).name !== rowFilter) return false;
+  if (["MAIN", "FPF", "FF", "START"].includes(rowFilter) && regionOf(r).name !== rowFilter) return false;
   if (rowSearch) {
     const hay = (r + " " + (typeof v === "number" ? fmt(v) : String(v))).toLowerCase();
     if (!hay.includes(rowSearch)) return false;
@@ -2453,13 +2464,14 @@ function rowVisible(r) {
 }
 function renderRows() {
   computePairs();
-  const keys = Object.keys(D.rows || {}).map(Number).sort((a, b) => a - b);
+  const all = allRows(), p2p = D.p2p_rows || {};
+  const keys = Object.keys(all).map(Number).sort((a, b) => a - b);
   const vis = keys.filter(rowVisible);
   let html = "<table><tr><th>row</th><th>region</th><th>value</th><th>decode</th><th>notes</th></tr>";
   for (const r of vis) {
-    const v = D.rows[r];
+    const v = all[r];
     const reg = regionOf(r);
-    const blank = (typeof v !== "number") || v === 0 || v === 0xFFFFFFFF;
+    const blank = isBlank(r, v);
     const dec = [];
     if (reg.name === "FF" && typeof v === "number" && !blank) {
       const f = ffDecode(v);
@@ -2467,6 +2479,7 @@ function renderRows() {
     }
     const notes = [];
     if (r === 0 && v === 0x53557C3D) notes.push(`<span class="tag">known-good signature</span>`);
+    if ((p2p.rows || []).includes(r)) notes.push(`<span class="tag">${p2p.state === "burned" ? "P2P: burned" : p2p.state === "factory" ? "P2P: not burned" : "P2P: unknown value"}</span>`);
     if (pairedWith[r] !== undefined) notes.push(`<span class="tag">pair ≡ ${pairedWith[r]}</span>`);
     if (typeof v !== "number") notes.push(`<span class="tag">${esc(v)}</span>`);
     html += `<tr class="rowline ${r === selRow ? "sel" : ""} ${blank ? "blankrow" : ""}" data-r="${r}">` +
@@ -2516,7 +2529,7 @@ function syncActiveRow() {
   });
 })();
 function renderDetail(r) {
-  const v = D.rows[r], el = document.getElementById("detail");
+  const v = allRows()[r], el = document.getElementById("detail");
   el.style.display = "block";
   if (typeof v !== "number") { el.innerHTML = `<b class="mono">row ${r}</b> — ${esc(v)}`; return; }
   const reg = regionOf(r);
@@ -6405,7 +6418,7 @@ const DSHEET_VIEW = {
       ["Status & Diagnosis", "what the console sees right now, plus its plain verdict."],
       ["Feature inventory", "every unlockable feature decoded from the physical fuse array and the live option/repair readouts."],
       ["Silicon topology & TPC map", "which GPC/TPC blocks are active, which are floorswept but recoverable, which are dead silicon."],
-      ["Fuse rows 0–487", "the raw rows behind the friendly numbers — one line each, searchable."],
+      ["Fuse rows 0–511", "the raw rows behind the friendly numbers — one line each, searchable."],
       ["Shadow registers · interpretation log · hex window", "the raw readouts an expert cross-checks against."]],
     why: "to verify the receipts — the live fuse rows the guide already summarised for you." },
   // task 163 (owner ruling): the feature sheet is the MINIMAL detail
@@ -8366,7 +8379,7 @@ LIVEBOOT = r"""
   }
   async function fullDump() {
     const b = document.getElementById("fulldump");
-    b.disabled = true; note("running full dump… (rows 0–487 + hex window)", "warnl");
+    b.disabled = true; note("running full dump… (rows 0–511 + hex window)", "warnl");
     try {
       const r = await fetch("/api/full" + bdfQs(), { cache: "no-store" });
       const j = await r.json();
