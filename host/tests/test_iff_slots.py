@@ -30,6 +30,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from ga100vfi.console import service as S                                  # noqa: E402
+from ga100vfi.console import ga100_ff as FF                                # noqa: E402
 
 CANARY = 0xC000001F          # bit5 clear, chain 0x1F — FF-skip + IFF-skip
 SS0_HDR, SS0_VAL = 0x082381FD, 0x88888888
@@ -130,6 +131,66 @@ class LayoutShapeTest(unittest.TestCase):
         self.assertEqual(L["row_values"]["485"], 0)
         # canaries are bit5-clear: the FF decoder boundary stays 487
         self.assertEqual(L["ff_dec_end"], 487)
+
+
+def mk_full(occupied):
+    """Full 512-row image with a valid factory IFF program at 488 (WRITE_DW
+    op 0x1D, 2 words) and blanks elsewhere — the shape the vendored planner's
+    offline reader (load_offline) needs. `occupied` overlays burned rows."""
+    rows = {str(r): 0 for r in range(0, 512)}
+    rows["488"] = 0x0122637D          # TRAP13-style WRITE_DW header (bit5 set)
+    rows["489"] = 0x013AFFFD          # its data operand
+    for r, v in occupied.items():
+        rows[str(r)] = v
+    return rows
+
+
+class PlannerAgreementTest(unittest.TestCase):
+    """The vendored planner (ga100_ff) owns master-plan row placement; the
+    console guard (service.iff_policy) re-validates every burn. They MUST
+    place the SS0/SS1 tuple on the SAME rows or the plan proposes rows the
+    guard then refuses. Both glide down past inert op-0x1F canary words."""
+
+    def _plan_and_slots(self, occupied):
+        raw = mk_full(occupied)
+        snap, err = S._ff_snapshot_from_rows(FF, raw, "0000:01:00.0")
+        self.assertIsNotNone(snap, err)
+        plan = FF.make_plan(snap, {"ss_override"})
+        L = S.ff_layout_from_rows(raw)
+        return plan, L
+
+    def test_virgin_tail_canonical(self):
+        plan, L = self._plan_and_slots({})
+        self.assertEqual([r.row for r in plan.iff_records],
+                         S.iff_macro_slots(L))
+        self.assertEqual([r.row for r in plan.iff_records], [484, 485, 486, 487])
+
+    def test_canary_shifts_planner_and_guard_together(self):
+        plan, L = self._plan_and_slots({486: CANARY, 487: CANARY})
+        slots = [r.row for r in plan.iff_records]
+        self.assertEqual(slots, [482, 483, 484, 485])
+        self.assertEqual(slots, S.iff_macro_slots(L))
+        # every planned word passes the console guard against the same layout
+        ff_occ = L.get("occupied_rows") or []
+        for r in plan.iff_records:
+            self.assertEqual(S.iff_policy(L, r.row, r.word, ff_occ), [],
+                             f"row {r.row} word 0x{r.word:08X} refused")
+
+    def test_planner_serves_canary_not_blocked(self):
+        # the whole point: a canary card must plan, not fail-closed
+        raw = mk_full({486: CANARY, 487: CANARY})
+        snap, _ = S._ff_snapshot_from_rows(FF, raw, "0000:01:00.0")
+        invfeat, _ = FF.inventory(snap)
+        self.assertEqual(invfeat["ss_override"].blocked, "")
+        self.assertTrue(invfeat["ss_override"].iff_targets)
+
+    def test_moved_boundary_still_blocks(self):
+        # a genuine bit5 row inside the FF region (the …075 brick) moves the
+        # boundary itself — append_end cannot glide past it, ss_override blocks
+        raw = mk_full({303: 0x00010020})
+        snap, _ = S._ff_snapshot_from_rows(FF, raw, "0000:01:00.0")
+        invfeat, _ = FF.inventory(snap)
+        self.assertTrue(invfeat["ss_override"].blocked)
 
 
 if __name__ == "__main__":

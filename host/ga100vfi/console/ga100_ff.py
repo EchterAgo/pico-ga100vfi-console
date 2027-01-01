@@ -97,6 +97,18 @@ IFF_FEATURE_TARGETS = {"ss_override": {SS0_ADDR: (SS0_VALUE, 0xFFFFFFFF),
 IFF_COUNTS = {0: 1, 0x1C: 3, 0x1D: 2, 0x1E: 1, 0x1F: 1}
 
 
+def iff_inert_word(v):
+    """Word the IFF interpreter SKIPS without stopping the stream and that is
+    boundary-inert: op bits [4:0] == 0x1F (INVALID). Covers the burned canary
+    0xC000001F (bit5 clear, chain 0x1F — FF-inert AND IFF-inert), any
+    invalidation marker (word|0x1F), and 0xFFFFFFFF (all-ones is op 0x1F too).
+    A virgin 0x00000000 (NULL) or a live FF record STOPS dispatch — only skip
+    words may sit ABOVE the SS0/SS1 macro slots (the stream glides over them
+    into the factory program). Mirrors service.iff_inert_word; the console and
+    the planner must agree on slot placement or the plan and the guard drift."""
+    return isinstance(v, int) and (v & 0x1F) == 0x1F
+
+
 @dataclass(frozen=True)
 class ColumnField:
     name: str
@@ -421,11 +433,18 @@ def ss_override_feature(snapshot):
     missing = {a: value for a, (value, relevant) in targets.items()
                if not iff_register_matches(state, a, value, relevant)}
     blocked = ""
+    # The live macro slots: the four rows the append will actually use —
+    # append_end-4..append_end-1 (canonical 484-487 on a virgin tail, shifted
+    # DOWN past inert op-0x1F canary words on a canary-bearing card). The
+    # verified word for slot j is SS01_ROWS[484 + j] (the tuple order is
+    # fixed; only the rows move).
+    slots = [snapshot.append_end - 4 + j for j in range(4)]
     # foreign-word check FIRST: the most specific refusal (and the one
-    # the OCCUPIED fixture must surface — /macro slot 486/).
-    for row in sorted(SS01_ROWS):
+    # the OCCUPIED fixture must surface — /macro slot 486/). A canary above
+    # the slots is inert, not foreign — it is not one of `slots`.
+    for j, row in enumerate(slots):
         cur = rows[row]
-        if cur != 0 and cur != SS01_ROWS[row]:
+        if cur != 0 and cur != SS01_ROWS[484 + j]:
             blocked = (f"macro slot {row} holds a foreign word — only the "
                        "GPU2-verified SS0/SS1 tuple may occupy the macro "
                        "slots; manual diagnosis required, no auto-repair")
@@ -434,8 +453,8 @@ def ss_override_feature(snapshot):
         # half-tuple: one macro pair's rows carry a word while the other
         # pair is blank — the boundary situation the verified append
         # cannot serve (177 §1 half-present rule).
-        occupied = [any(rows[r] != 0 for r in (484, 485)),
-                    any(rows[r] != 0 for r in (486, 487))]
+        occupied = [any(rows[r] != 0 for r in slots[0:2]),
+                    any(rows[r] != 0 for r in slots[2:4])]
         if sum(occupied) == 1:
             blocked = ("SS0/SS1 stream is half-present; appending under a "
                        "moved boundary would need a new command slot "
@@ -444,7 +463,12 @@ def ss_override_feature(snapshot):
             # some other bit5 stream start exists with the tuple missing:
             # the append slots are not the verified 4-row window (this is
             # how a bench-shape card with a moved boundary blocks by
-            # design — 185 HIT-C's p4-mock case).
+            # design — 185 HIT-C's p4-mock case). The check is `end`, not
+            # append_end: a canary-only tail keeps the factory boundary at
+            # 488 (canaries are bit5-clear and boundary-inert) and only
+            # glides append_end down — that is the served case, not a moved
+            # boundary. A genuine bit5 row inside the FF region (the …075
+            # brick) is the only way end itself differs from 488 here.
             blocked = ("the card's IFF boundary is row " + str(snapshot.end) +
                        ", not the verified 4-row window (rows 484-487) — "
                        "the SS0/SS1 append slots are not this card's; "
@@ -699,6 +723,31 @@ class Snapshot:
         return boundary
 
     @property
+    def append_end(self):
+        """The ceiling for the FF/IFF append: the top of the highest run of
+        four consecutive virgin (0x00000000) rows whose every row above, up to
+        the physical boundary `end`, is an inert op-0x1F skip word (burned
+        canary / invalidation marker / all-ones). On a virgin tail this is
+        `end` (488) and the SS0/SS1 window is the canonical 484-487; on a card
+        whose canaries occupy 486/487 it is 486, so the tuple lands at 482-485
+        and the FF records stop below it. The inert rows above append_end are
+        dispatch-skipped by the IFF stream into the factory program, so they
+        neither consume an append slot nor move the boundary. When no legal
+        four-row run exists (macros already burned, or a live FF record above
+        every blank run) this equals `end` and ss_override_feature blocks.
+        Mirrors service.iff_macro_slots: the console guard and the planner
+        must place the tuple on the SAME rows or the plan and the guard drift."""
+        rows = self.rows
+        e = self.end
+        for s in range(e - 4, FF_START - 1, -1):
+            if any(rows[r] != 0 for r in range(s, s + 4)):
+                continue
+            if not all(iff_inert_word(rows[r]) for r in range(s + 4, e)):
+                continue
+            return s + 4
+        return e
+
+    @property
     def iff_commands(self):
         return decode_iff(self.rows, self.end)
 
@@ -708,9 +757,13 @@ class Snapshot:
 
     @property
     def free_rows(self):
-        # Append AFTER the final occupied row; holes before it cannot supersede it.
-        occupied = [i for i in range(FF_START, self.end) if self.rows[i]]
-        return list(range(max(occupied, default=FF_START - 1) + 1, self.end))
+        # Append AFTER the final occupied row; holes before it cannot supersede
+        # it. The ceiling is append_end, not end: inert canary words at the top
+        # of the region are skipped (they are neither FF records nor append
+        # slots), so a canary-bearing tail keeps the FF rows below it usable.
+        ceiling = self.append_end
+        occupied = [i for i in range(FF_START, ceiling) if self.rows[i]]
+        return list(range(max(occupied, default=FF_START - 1) + 1, ceiling))
 
     def validate(self):
         require(self.pci_device in (CMP_DEVICE, A100_DEVICE),
@@ -1110,7 +1163,12 @@ def make_plan(snapshot, selected):
     require(cost <= len(free), f"Need {cost} pool rows but only {len(free)} append slots remain")
     records = [Record(row, key[0], key[1], before.get(key, 0), value)
                for row, (key, value) in zip(free, changes)]
-    iff_start = snapshot.end - 2 * len(iff_targets)
+    # The IFF window is the TOP 2*len(iff_targets) rows of the append region;
+    # append_end (not end) is its ceiling so a canary-bearing tail shifts the
+    # tuple down onto the four virgin rows (canonical 484-487 -> 482-485). The
+    # cost <= len(free) check above guarantees the FF records (placed from the
+    # bottom of free) never reach this top window.
+    iff_start = snapshot.append_end - 2 * len(iff_targets)
     iff_records = []
     # Preserve feature/target order: ECC capability first, then poison-enable.
     for i, (address, value) in enumerate(iff_targets.items()):
@@ -1154,9 +1212,17 @@ def make_plan(snapshot, selected):
         image[rec.row] = rec.word
     require(iff_boundary(image) == iff_start, "Unexpected planned FF/IFF boundary")
     planned_iff = decode_iff(image, iff_start)
-    require(planned_iff[len(iff_targets):] == decode_iff(original_iff, snapshot.end),
+    # The pre-existing stream the plan must preserve verbatim starts at
+    # append_end, not end: on a canary card the new window glides down over
+    # the inert op-0x1F skip words, so those canaries are now inside the
+    # planned stream and must appear (unchanged) right after the appended
+    # commands. On a virgin tail append_end == end and this is the original
+    # positional check. The plan's own iff_targets commands occupy the first
+    # len(iff_targets) slots; everything above them is the card's existing
+    # stream, which the append must not reorder or rewrite.
+    require(planned_iff[len(iff_targets):] == decode_iff(original_iff, snapshot.append_end),
             "Plan changes the original IFF commands or operand order")
-    require(image[snapshot.end:] == original_iff[snapshot.end:], "Plan changes unselected existing IFF rows")
+    require(image[snapshot.append_end:] == original_iff[snapshot.append_end:], "Plan changes unselected existing IFF rows")
     if "p2p" in selected:
         desired = {P2P_PLM: (0xFFFFFFFF, 0xFFFFFFFF)}
         state = iff_register_state(planned_iff, desired)
