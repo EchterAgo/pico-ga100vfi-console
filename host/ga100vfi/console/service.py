@@ -10939,14 +10939,27 @@ def update_check_api(force=False):
     return res
 
 
+def _update_overwrites(repo, full):
+    """Files in the checkout that git does not track but commit `full` does:
+    the reset would replace them without asking."""
+    def names(*args):
+        return {n for n in sh(["git", "-C", repo, *args, "-z"],
+                              timeout=15).split("\0") if n}
+    new = names("ls-tree", "-r", "--name-only", full)
+    dirs = {n[:i] for n in new for i, c in enumerate(n) if c == "/"}
+    return sorted(names("ls-files", "--others") & (new | dirs))
+
+
 def update_apply_api(body=None):
     """POST /api/update/apply — fetch update_url/branch, hard-reset the
     deployed checkout onto it, rewrite .git_sha, then self-re-exec (the
     systemd process image is replaced; the listening socket is
     CLOEXEC so the new image rebinds cleanly). Guards: real git
     checkout required; a campaign in flight refuses (the restart kills
-    it); a dirty tree WITHOUT the .git_sha deploy artifact refuses
-    (that is a dev checkout — uncommitted work would be destroyed)."""
+    it); changed tracked files WITHOUT the .git_sha deploy artifact
+    refuse (that is a dev checkout — uncommitted work would be
+    destroyed). Extra files, such as a downloaded .uf2, survive the reset
+    and only refuse when the new version has a file of the same name."""
     body = body or {}
     prev = deployed_sha()
     host_dir = _code_root()
@@ -10958,7 +10971,8 @@ def update_apply_api(body=None):
         return {"error": "campaign running — the update restart would "
                          "kill it; wait for it to finish"}
     has_artifact = os.path.exists(os.path.join(host_dir, ".git_sha"))
-    dirty = sh(["git", "-C", repo, "status", "--porcelain"], timeout=15)
+    dirty = sh(["git", "-C", repo, "status", "--porcelain",
+                "--untracked-files=no"], timeout=15)
     if dirty.strip() and not has_artifact and not body.get("force"):
         return {"error": "working tree has uncommitted changes and no "
                          ".git_sha deploy artifact — this looks like a dev "
@@ -11014,6 +11028,12 @@ def update_apply_api(body=None):
                              "descendant of HEAD (behind: " + str(behind) +
                              ", ahead: " + str(ahead) + ") — refusing; "
                              "pass force only if intended"}
+        lost = _update_overwrites(repo, full)
+        if lost:
+            return {"error": "the update would overwrite your own file " +
+                             ", ".join(lost[:5]) +
+                             " — move it out of the console folder, then "
+                             "press Update again"}
     r = sh(["git", "-C", repo, "reset", "--hard", full], timeout=60)
     if sh(["git", "-C", repo, "rev-parse", "--short=7", "HEAD"],
           timeout=8).strip()[:7] != new[:7]:
