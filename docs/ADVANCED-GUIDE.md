@@ -5,7 +5,8 @@ tune the hunt, work with VBIOS and InfoROM files, or look closely at a card.
 
 **First unlock?** Use Simple mode and the [user guide](USER-GUIDE.md). It does
 the same job in fewer steps. This guide assumes that the Pico is wired and the
-console is running.
+console is running. [Features and questions](FEATURES.md) explains each feature
+in short.
 
 1. [Find your way around](#1-find-your-way-around)
 2. [Read your card](#2-read-your-card)
@@ -37,7 +38,7 @@ any time.
 | **Glitch & Burn** | Plan, hunt, burn and flash |
 | **Drivers** | [Resize the BAR and load the driver](USER-GUIDE.md#5-resize-the-bar-and-load-the-driver) |
 | **GPU Info** | [Watch temperatures, power and errors](USER-GUIDE.md#watch-the-card) |
-| **Overclock** | [Change core, power and memory clock](USER-GUIDE.md#overclock) |
+| **Overclock** | [Change core, power and memory clock](USER-GUIDE.md#overclock). The ROM overrides need NVIDIA driver 615 or newer |
 | **Benchmark** | [Measure the card](USER-GUIDE.md#run-a-benchmark) |
 | **Stress test** | [Check that the card is stable](USER-GUIDE.md#run-a-stress-test) |
 | **HBM Topology** | See the state of each memory stack |

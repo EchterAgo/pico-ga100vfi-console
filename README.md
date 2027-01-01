@@ -23,6 +23,9 @@ a stock card to a finished one, with pictures.
 **[Advanced mode guide](docs/ADVANCED-GUIDE.md):** single changes, hunt settings,
 the burn queue, and VBIOS and InfoROM tools.
 
+**[Features and questions](docs/FEATURES.md):** what each feature does, what it
+needs, and answers to common questions.
+
 ## What it does
 
 | Area | What you get |
@@ -31,7 +34,7 @@ the burn queue, and VBIOS and InfoROM tools.
 | A100 conversion | A100 device ID, VBIOS flash with live progress, and ECC memory |
 | BAR resize | Makes the card usable in computers that cannot give it a 128 GB BAR, and repeats it at every startup ([how to](docs/USER-GUIDE.md#resize-the-bar-memory-window)) |
 | Monitoring | Temperatures, power, load, clocks and ECC errors for every GPU in the computer |
-| Overclocking | Core offset, power limit up to 350 W, and memory clock with a memory test at every step |
+| Overclocking | Core offset, power limit up to 350 W, and memory clock with a memory test at every step. The core offset and higher power limits need NVIDIA driver 615 or newer |
 | Benchmark | Compute, card memory and PCIe speed in about 10 seconds, with history |
 | Stress test | Memory test and full load test that check every result ([how to](docs/USER-GUIDE.md#run-a-stress-test)) |
 | System log | Errors, warnings and GPU faults of this and earlier startups ([how to](docs/USER-GUIDE.md#look-in-the-system-log)) |
@@ -44,6 +47,7 @@ the burn queue, and VBIOS and InfoROM tools.
 - A soldering iron, or a 3D-printed
   [solderless jig](docs/USER-GUIDE.md#option-b-use-a-solderless-jig)
 - A fan that blows air over the card
+- For the core offset and higher power limits: NVIDIA driver 615 or newer
 - For the A100 conversion only: a signed A100 80GB PCIe VBIOS file, which is
   not included
 
@@ -84,6 +88,7 @@ Using several cards at once has only been tested with simulated cards.
 | Document | For |
 |---|---|
 | [User guide](docs/USER-GUIDE.md) | Everyone |
+| [Features and questions](docs/FEATURES.md) | Looking up one feature or a common question |
 | [Advanced mode guide](docs/ADVANCED-GUIDE.md) | Users who want full control |
 | [Console reference](docs/CONSOLE.md) | Options, safety checks, files and web API |
 | [Firmware build](docs/BUILD.md) | Building the Pico firmware yourself |

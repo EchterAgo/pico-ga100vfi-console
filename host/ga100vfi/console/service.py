@@ -8646,6 +8646,7 @@ def oc_status():
     out = {"cards": [], "job": job, "presets": _oc_file("presets"),
            "log": _oc_file("log")[-30:], "note": None,
            "max_offset": overclock.MAX_OFFSET, "mhz": overclock.MHZ,
+           "min_driver": overclock.MIN_DRIVER,
            "max_mult": overclock.MAX_MULT, "memlock": None,
            "power_choices": overclock.POWER_CHOICES,
            "bench": _oc_file("bench"), "stress": _oc_file("stress"),
@@ -8750,6 +8751,11 @@ def _oc_run(op, body, log):
     with O.Nvml() as nv:
         cards = [c for c in _oc_cards(nv) if not c.get("error")]
         if op == "overrides_install":
+            if O.driver_too_old(nv.driver()):
+                raise O.OcError(
+                    f"the ROM overrides need NVIDIA driver {O.MIN_DRIVER} or "
+                    f"newer, and this computer runs {nv.driver()}. Nothing "
+                    "was changed")
             got = O.install({c["bdf"]: c["vbios"] for c in cards}, log,
                             body["watts"])
             log(f"Installed for {len(got)} card" + "s" * (len(got) != 1))

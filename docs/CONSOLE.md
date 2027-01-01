@@ -91,6 +91,11 @@ all answers must match. New ECC errors fail either test. A test stops when the
 core or memory reaches its highest allowed temperature. The last 20 results of
 each card are kept.
 
+**ROM overrides.** They need NVIDIA driver 615 or newer, because older drivers
+ignore the records, and VBIOS `92.00.A0.00.03`. The console does not install
+them with an older driver. Whether they are active is judged by the core offset
+range the driver reports.
+
 **Highest power limit.** The board entry of the VBIOS power table holds the
 lowest, default and highest limit. The ROM overrides set the lowest to 100 W and
 the highest to 300, 325 or 350 W, and correct the checksum. The default stays at

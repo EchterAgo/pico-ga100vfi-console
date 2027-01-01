@@ -1,8 +1,11 @@
 # User guide
 
 This guide takes a stock 8 GB CMP 170HX to a fully unlocked card and, if you want
-it, on to an 80 GB A100. Follow the parts in order. For every tool and setting,
-see the [Advanced mode guide](ADVANCED-GUIDE.md).
+it, on to an 80 GB A100. Follow the parts in order.
+
+**Looking for one feature, or an answer to a question?** See
+[Features and questions](FEATURES.md). For every tool and setting, see the
+[Advanced mode guide](ADVANCED-GUIDE.md).
 
 1. [Wire the Pico to the card](#1-wire-the-pico-to-the-card)
 2. [Install the console](#2-install-the-console)
@@ -289,8 +292,12 @@ Gen1 the card works, but data moves to and from it much more slowly.
 
 ## 5. Resize the BAR and load the driver
 
-If the NVIDIA driver is not installed yet, install it now. Then switch to
-**Advanced** at the top of the page and open the **Drivers** tab.
+If the NVIDIA driver is not installed yet, install it now. Choose **version 615
+or newer** if you want to [overclock](#overclock). Older drivers ignore the ROM
+overrides, which the core offset and higher power limits need.
+
+Then switch to **Advanced** at the top of the page and open the **Drivers** tab.
+**Version** shows the driver you have.
 
 ### Resize the BAR (memory window)
 
@@ -393,6 +400,9 @@ data. Change one thing at a time.
 
 **Core offset and power limit**
 
+> **You need NVIDIA driver 615 or newer.** Older drivers ignore the ROM
+> overrides. The Drivers tab shows your version.
+
 1. Under **ROM overrides**, press **Install for this card**. With several cards,
    the button shows their number. The overrides support VBIOS `92.00.A0.00.03`.
 2. Restart the computer.
@@ -481,6 +491,7 @@ hidden, but read a downloaded log before you share it.
 | A burn stopped partway | Do not repeat it by hand. The changes already made are listed, and the rest stay in the plan. Open a new window and continue |
 | No picture or driver after burning the A100 ID | Expected until the A100 VBIOS is flashed in step 8 |
 | `nvidia-smi` finds no card after the A100 VBIOS flash, or the BAR is missing | [Resize the BAR](#resize-the-bar-memory-window) |
+| The core offset cannot be changed | Check that the driver is version 615 or newer, the VBIOS is `92.00.A0.00.03`, and the ROM overrides are installed. Then restart |
 | The computer crashed after an overclock | Do a cold restart. This clears the settings |
 | `nvidia-smi` shows 1512 MHz after a memory overclock | Open a new terminal. Other tools may still show 1512 MHz |
 

@@ -45,6 +45,7 @@ RECORDS = {
 # The table's other limits (slot, power inputs, 378 W) are left alone.
 POWER_STOCK, POWER_CHOICES = 300, (300, 325, 350)
 CHECKSUM_AT = "ff230400"
+MIN_DRIVER = 615            # older NVIDIA drivers ignore the records
 OPTION_MAX = 1024           # Linux refuses a longer module option
 FW_NAME = "ga100-console"
 FW_DIR = "/lib/firmware/nvidia/" + FW_NAME
@@ -145,6 +146,11 @@ class Nvml:
     def text(self, h, name):
         b = C.create_string_buffer(96)
         return "" if getattr(self.l, name)(h, b, 96) else b.value.decode()
+
+    def driver(self):
+        b = C.create_string_buffer(96)
+        return "" if self.l.nvmlSystemGetDriverVersion(b, 96) \
+            else b.value.decode()
 
     def num(self, h, name, *args):
         v = C.c_uint()
@@ -374,6 +380,13 @@ def other_option():
     return None
 
 
+def driver_too_old(version):
+    """True when this driver ignores the overrides. A version that cannot be
+    read is not called too old."""
+    m = re.match(r"(\d+)\.", version or "")
+    return bool(m) and int(m.group(1)) < MIN_DRIVER
+
+
 def installed_for():
     return re.findall(r"pci=([0-9a-fA-F:.]+);", _read(CONF))
 
@@ -485,6 +498,7 @@ def read_card(nv, bdf):
     out = {"bdf": bdf, "name": nv.text(h, "nvmlDeviceGetName"),
            "serial": nv.text(h, "nvmlDeviceGetSerial"), "vbios": rom,
            "supported": rom in RECORDS, "offset": nv.offset(h),
+           "driver": nv.driver(),
            "power_range": nv.power_range(h),
            "core_max": nv.num(h, "nvmlDeviceGetMaxClockInfo", 1),
            "core": nv.num(h, "nvmlDeviceGetClockInfo", 1),
@@ -501,6 +515,7 @@ def read_card(nv, bdf):
         out["mem"] = memory_clock(bdf)
     except (OSError, ValueError):
         out["mem"] = None
+    out["driver_old"] = driver_too_old(out["driver"])
     # active is judged by what the driver now allows, not by the files
     o = out["offset"]
     out["overrides"] = ("on" if o and o["max"] > 0 else
